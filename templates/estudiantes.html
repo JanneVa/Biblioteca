@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}Estudiantes{% endblock %}
+{% block contenido %}
+<h1>Estudiantes</h1>
+<p class="subtitulo">Quiénes piden libros prestados.</p>
+
+{% if estudiantes %}
+<table class="enmarcada">
+  <thead><tr><th>Nombre</th><th>Correo</th><th>Matrícula</th><th>Con libros ahora</th><th>Préstamos totales</th></tr></thead>
+  <tbody>
+    {% for e in estudiantes %}
+    <tr>
+      <td>
+        <a href="{{ url_for('estudiante_detalle', estudiante_id=e.id) }}">{{ e.nombre }}</a>
+        {% if e.bloqueado %}<span class="pastilla vencido">suspendido</span>{% endif %}
+      </td>
+      <td class="suave">{{ e.correo or '—' }}</td>
+      <td class="suave">{{ e.matricula or '—' }}</td>
+      <td>{% if e.activos %}<span class="pastilla prestado">{{ e.activos }}</span>{% else %}0{% endif %}</td>
+      <td>{{ e.total }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="tarjeta vacio">Todavía no hay estudiantes registrados.</div>
+{% endif %}
+
+<h2>Agregar estudiante</h2>
+<form class="tarjeta" method="post" action="{{ url_for('estudiante_nuevo') }}">
+  <div class="campos">
+    <div><label for="nombre">Nombre *</label><input id="nombre" name="nombre" required></div>
+    <div><label for="correo">Correo</label><input id="correo" name="correo" type="email"></div>
+    <div><label for="matricula">Matrícula</label><input id="matricula" name="matricula"></div>
+    <div><label for="contacto">Contacto</label><input id="contacto" name="contacto" placeholder="Teléfono o correo"></div>
+    <div><label for="notas">Notas</label><input id="notas" name="notas"></div>
+  </div>
+  <p style="margin:1rem 0 0"><button class="principal" type="submit">Guardar estudiante</button></p>
+</form>
+{% endblock %}

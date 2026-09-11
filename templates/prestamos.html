@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block titulo %}Préstamos{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Préstamos</h1>
+    <p class="subtitulo">Quién tiene qué libro y desde cuándo.</p>
+  </div>
+  <a class="boton chico" href="{{ url_for('exportar') }}">Exportar a CSV</a>
+</div>
+
+<div class="modos no-imprimir">
+  {% for clave, nombre in [('activos','Sin devolver'), ('vencidos','Vencidos'), ('devueltos','Devueltos'), ('todos','Todos')] %}
+    <a class="boton {% if filtro == clave %}principal{% endif %}"
+       href="{{ url_for('prestamos', filtro=clave) }}">{{ nombre }}</a>
+  {% endfor %}
+</div>
+
+{% if prestamos %}
+<table class="enmarcada">
+  <thead>
+    <tr><th>Libro</th><th>Dueño</th><th>Estudiante</th><th>Prestado</th>
+        <th>Fecha límite</th><th>Devuelto</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for p in prestamos %}
+    <tr>
+      <td><a href="{{ url_for('libro_detalle', libro_id=p.libro_id) }}">{{ p.titulo }}</a>
+          <div class="suave">{{ p.codigo }}</div></td>
+      <td>{{ p.dueno or '—' }}</td>
+      <td><a href="{{ url_for('estudiante_detalle', estudiante_id=p.estudiante_id) }}">{{ p.estudiante }}</a></td>
+      <td>{{ p.fecha_prestamo }}</td>
+      <td>{{ p.fecha_limite }}
+        {% if not p.fecha_devolucion and p.fecha_limite|vencido %}
+          <span class="pastilla vencido">vencido</span>
+        {% endif %}
+      </td>
+      <td>{{ p.fecha_devolucion or '—' }}</td>
+      <td class="acciones">
+        {% if not p.fecha_devolucion %}
+        <form method="post" action="{{ url_for('prestamo_devolver', prestamo_id=p.id) }}">
+          <input type="hidden" name="volver_a" value="{{ url_for('prestamos', filtro=filtro) }}">
+          <button class="exito chico" type="submit">Devolver</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="tarjeta vacio">No hay préstamos en esta vista.</div>
+{% endif %}
+{% endblock %}

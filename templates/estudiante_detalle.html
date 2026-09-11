@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block titulo %}{{ estudiante.nombre }}{% endblock %}
+{% block contenido %}
+<p class="suave"><a href="{{ url_for('estudiantes') }}">&larr; Todos los estudiantes</a></p>
+<div class="encabezado">
+  <div>
+    <h1>{{ estudiante.nombre }}
+      {% if estudiante.bloqueado %}<span class="pastilla vencido">suspendido</span>{% endif %}
+    </h1>
+    <p class="subtitulo">
+      {{ estudiante.correo or 'Sin correo' }}
+      {% if estudiante.matricula %} · matrícula {{ estudiante.matricula }}{% endif %}
+      {% if estudiante.contacto %} · {{ estudiante.contacto }}{% endif %}
+    </p>
+  </div>
+  <form method="post" action="{{ url_for('estudiante_bloquear', estudiante_id=estudiante.id) }}">
+    <button class="{{ 'chico' if estudiante.bloqueado else 'peligro chico' }}" type="submit">
+      {{ 'Reactivar cuenta' if estudiante.bloqueado else 'Suspender cuenta' }}
+    </button>
+  </form>
+</div>
+
+<h2 style="margin-top:0">Historial de préstamos</h2>
+{% if historial %}
+<table class="enmarcada">
+  <thead><tr><th>Libro</th><th>Dueño</th><th>Prestado</th><th>Fecha límite</th><th>Devuelto</th><th></th></tr></thead>
+  <tbody>
+    {% for p in historial %}
+    <tr>
+      <td><a href="{{ url_for('libro_detalle', libro_id=p.libro_id) }}">{{ p.titulo }}</a>
+          <div class="suave">{{ p.codigo }}</div></td>
+      <td>{{ p.dueno or '—' }}</td>
+      <td>{{ p.fecha_prestamo }}</td>
+      <td>{{ p.fecha_limite }}
+        {% if not p.fecha_devolucion and p.fecha_limite|vencido %}
+          <span class="pastilla vencido">vencido</span>
+        {% endif %}
+      </td>
+      <td>{{ p.fecha_devolucion or '—' }}</td>
+      <td class="acciones">
+        {% if not p.fecha_devolucion %}
+        <form method="post" action="{{ url_for('prestamo_devolver', prestamo_id=p.id) }}">
+          <input type="hidden" name="volver_a" value="/admin/estudiantes/{{ estudiante.id }}">
+          <button class="exito chico" type="submit">Devolver</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="tarjeta vacio">Este estudiante no ha pedido libros.</div>
+{% endif %}
+{% endblock %}

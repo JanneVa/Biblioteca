@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}Error {{ codigo }}{% endblock %}
+{% block contenido %}
+<div class="tarjeta vacio" style="text-align:center; padding:2.5rem 1.5rem">
+  <h1 style="font-size:2.4rem; margin:0 0 0.4rem">{{ codigo }}</h1>
+  <p class="suave" style="margin:0 0 1.2rem">{{ mensaje }}</p>
+  <p><a class="principal" href="{{ url_for('catalogo') }}">Volver al catálogo</a></p>
+</div>
+{% endblock %}

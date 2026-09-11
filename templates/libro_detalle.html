@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block titulo %}{{ libro.titulo }}{% endblock %}
+{% block contenido %}
+<p class="suave"><a href="{{ url_for('libros') }}">&larr; Todos los libros</a></p>
+
+<div class="encabezado">
+  <div>
+    <h1>{{ libro.titulo }}</h1>
+    <p class="subtitulo">
+      {{ libro.autor or 'Autor no registrado' }} ·
+      código <strong>{{ libro.codigo }}</strong>
+      {% if libro.isbn %} · ISBN {{ libro.isbn }}{% endif %}
+      {% if libro.dueno %} · dueño {{ libro.dueno }}{% endif %}
+      {% if not libro.activo %} · <span class="pastilla baja">de baja</span>{% endif %}
+    </p>
+  </div>
+  <a class="boton chico" href="{{ url_for('etiquetas', id=libro.id) }}">Etiqueta QR</a>
+</div>
+
+<div class="tarjeta">
+  <div style="display:flex; gap:1rem; align-items:flex-start">
+    <img class="portada" style="width:90px;height:126px"
+         src="{{ libro.portada or url_for('static', filename='sin-portada.svg') }}" alt="">
+    <div style="flex:1">
+      {% if activo %}
+        <p>
+          {% if activo.fecha_limite|vencido %}
+            <span class="pastilla vencido">vencido</span>
+          {% else %}
+            <span class="pastilla prestado">prestado</span>
+          {% endif %}
+        </p>
+        <p>
+          Lo tiene <a href="{{ url_for('estudiante_detalle', estudiante_id=activo.estudiante_id) }}">{{ activo.estudiante }}</a>
+          desde el {{ activo.fecha_prestamo }}, debe devolverlo antes del {{ activo.fecha_limite }}.
+        </p>
+        <form method="post" action="{{ url_for('prestamo_devolver', prestamo_id=activo.id) }}" class="linea">
+          <input type="hidden" name="volver_a" value="{{ url_for('libro_detalle', libro_id=libro.id) }}">
+          <div><label for="fecha_devolucion">Fecha de devolución</label>
+            <input id="fecha_devolucion" type="date" name="fecha_devolucion" value="{{ hoy }}"></div>
+          <button class="exito" type="submit">Registrar devolución</button>
+        </form>
+      {% elif not libro.activo %}
+        <p><span class="pastilla baja">de baja — no se puede prestar</span></p>
+        <p class="suave" style="margin:0">No aparece en el catálogo público. El historial de préstamos se conserva.</p>
+      {% else %}
+        <p><span class="pastilla disponible">disponible</span></p>
+        <form method="post" action="{{ url_for('prestamo_nuevo') }}">
+          <input type="hidden" name="libro_id" value="{{ libro.id }}">
+          <div class="campos">
+            <div>
+              <label for="estudiante_id">Prestar a *</label>
+              <select id="estudiante_id" name="estudiante_id" required>
+                <option value="">Elige un estudiante</option>
+                {% for e in estudiantes %}
+                  <option value="{{ e.id }}">{{ e.nombre }}{% if e.matricula %} ({{ e.matricula }}){% endif %}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label for="fecha_prestamo">Fecha del préstamo</label>
+              <input id="fecha_prestamo" type="date" name="fecha_prestamo" value="{{ hoy }}">
+            </div>
+            <div>
+              <label for="fecha_limite">Devolver antes de</label>
+              <input id="fecha_limite" type="date" name="fecha_limite" value="{{ fecha_limite }}">
+            </div>
+            <div>
+              <label for="notas_prestamo">Notas</label>
+              <input id="notas_prestamo" name="notas">
+            </div>
+          </div>
+          <p style="margin:1rem 0 0"><button class="principal" type="submit">Registrar préstamo</button></p>
+        </form>
+        {% if not estudiantes %}
+          <p class="suave">Primero <a href="{{ url_for('estudiantes') }}">registra un estudiante</a>.</p>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<h2>Historial de este ejemplar</h2>
+{% if historial %}
+<table class="enmarcada">
+  <thead><tr><th>Estudiante</th><th>Prestado</th><th>Fecha límite</th><th>Devuelto</th><th>Notas</th></tr></thead>
+  <tbody>
+    {% for p in historial %}
+    <tr>
+      <td><a href="{{ url_for('estudiante_detalle', estudiante_id=p.estudiante_id) }}">{{ p.estudiante }}</a></td>
+      <td>{{ p.fecha_prestamo }}</td>
+      <td>{{ p.fecha_limite }}</td>
+      <td>{{ p.fecha_devolucion or '—' }}</td>
+      <td class="suave">{{ p.notas or '' }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="tarjeta vacio">Este libro nunca se ha prestado.</div>
+{% endif %}
+
+<h2>Editar datos</h2>
+<form class="tarjeta" method="post" action="{{ url_for('libro_editar', libro_id=libro.id) }}">
+  <div class="campos">
+    <div><label>Título *</label><input name="titulo" value="{{ libro.titulo }}" required></div>
+    <div><label>Autor</label><input name="autor" value="{{ libro.autor or '' }}"></div>
+    <div><label>ISBN</label><input name="isbn" value="{{ libro.isbn or '' }}"></div>
+    <div><label>Editorial</label><input name="editorial" value="{{ libro.editorial or '' }}"></div>
+    <div>
+      <label>Dueño</label>
+      <select name="dueno_id">
+        <option value="">Sin asignar</option>
+        {% for d in duenos %}
+          <option value="{{ d.id }}" {% if d.id == libro.dueno_id %}selected{% endif %}>{{ d.nombre }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div><label>URL de la portada</label><input name="portada" value="{{ libro.portada or '' }}"></div>
+    <div><label>Notas</label><input name="notas" value="{{ libro.notas or '' }}"></div>
+  </div>
+  <p style="margin:1rem 0 0"><button class="principal" type="submit">Guardar cambios</button></p>
+</form>
+
+<form method="post" action="{{ url_for('libro_eliminar', libro_id=libro.id) }}"
+      onsubmit="return confirm('¿Dar de baja este ejemplar? Ya no se podrá prestar, pero el historial se conserva.')">
+  <button class="peligro chico" type="submit" {% if not libro.activo %}hidden{% endif %}>Dar de baja</button>
+</form>
+{% if not libro.activo %}
+<form method="post" action="{{ url_for('libro_reactivar', libro_id=libro.id) }}">
+  <button class="exito chico" type="submit">Reactivar ejemplar</button>
+</form>
+{% endif %}
+{% endblock %}

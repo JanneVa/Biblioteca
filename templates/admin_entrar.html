@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}Acceso para encargados{% endblock %}
+{% block contenido %}
+<h1>Acceso para encargados</h1>
+<p class="subtitulo">Solo para quien da de alta libros y lleva el control.</p>
+
+<form class="tarjeta" method="post" style="max-width:420px">
+  <input type="hidden" name="siguiente" value="{{ siguiente }}">
+  <label for="clave">Contraseña</label>
+  <input id="clave" name="clave" type="password" required autofocus autocomplete="current-password">
+  <p style="margin:1rem 0 0"><button class="principal" type="submit">Entrar</button></p>
+</form>
+{% endblock %}

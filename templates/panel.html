@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block titulo %}Panel{% endblock %}
+{% block contenido %}
+<h1>Panel del encargado</h1>
+<p class="subtitulo">Estado actual de los libros prestados.</p>
+
+{% if not correo_listo %}
+<div class="aviso error">
+  El servidor de correo no está configurado, así que los códigos de verificación
+  no se envían: se muestran en pantalla al estudiante. Cualquiera podría usar un
+  correo ajeno. Configura las variables <code>SMTP_*</code> para cerrar ese hueco.
+</div>
+{% endif %}
+
+<div class="indicadores">
+  <div class="indicador">
+    <span class="numero">{{ activos|length }}</span>
+    <span class="etiqueta">Prestados ahora</span>
+  </div>
+  <div class="indicador {% if vencidos %}alerta{% endif %}">
+    <span class="numero">{{ vencidos|length }}</span>
+    <span class="etiqueta">Vencidos</span>
+  </div>
+  <div class="indicador">
+    <span class="numero">{{ por_vencer|length }}</span>
+    <span class="etiqueta">Por vencer</span>
+  </div>
+  <div class="indicador">
+    <span class="numero">{{ conteos.libros }}</span>
+    <span class="etiqueta">Ejemplares</span>
+  </div>
+  <div class="indicador">
+    <span class="numero">{{ conteos.estudiantes }}</span>
+    <span class="etiqueta">Estudiantes</span>
+  </div>
+  <div class="indicador">
+    <span class="numero">{{ conteos.duenos }}</span>
+    <span class="etiqueta">Dueños</span>
+  </div>
+</div>
+
+<div class="tarjeta">
+  <div class="encabezado">
+    <div>
+      <strong>Recordatorios por correo</strong>
+      <p class="suave" style="margin:0.2rem 0 0">
+        {% if tareas_automaticas %}
+          Se envían solos: un aviso {{ dias_aviso_previo }} días antes de la fecha,
+          otro el día que vence, y uno cada semana mientras siga atrasado.
+        {% else %}
+          Falta configurar <code>TOKEN_TAREAS</code> y el cron diario para que se
+          envíen solos. Mientras tanto puedes mandarlos a mano.
+        {% endif %}
+      </p>
+    </div>
+    <form method="post" action="{{ url_for('tarea_recordatorios') }}">
+      <button class="chico" type="submit">Enviar ahora</button>
+    </form>
+  </div>
+</div>
+
+<div class="encabezado">
+  <h2 style="margin-top:0">Préstamos sin devolver</h2>
+  <span>
+    <a class="boton chico" href="{{ url_for('etiquetas') }}">Etiquetas QR</a>
+    <a class="boton principal chico" href="{{ url_for('escanear') }}">Escanear</a>
+  </span>
+</div>
+
+{% if activos %}
+<table class="enmarcada">
+  <thead>
+    <tr>
+      <th>Libro</th><th>Dueño</th><th>Estudiante</th>
+      <th>Prestado</th><th>Devolver antes de</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for p in activos %}
+    <tr>
+      <td>
+        <a href="{{ url_for('libro_detalle', libro_id=p.libro_id) }}">{{ p.titulo }}</a>
+        <div class="suave">{{ p.codigo }}</div>
+      </td>
+      <td>{{ p.dueno or '—' }}</td>
+      <td>
+        <a href="{{ url_for('estudiante_detalle', estudiante_id=p.estudiante_id) }}">{{ p.estudiante }}</a>
+        <div class="suave">{{ p.correo or p.matricula or '' }}</div>
+      </td>
+      <td>{{ p.fecha_prestamo }}</td>
+      <td>
+        {{ p.fecha_limite }}
+        {% if p.fecha_limite|vencido %}<span class="pastilla vencido">vencido</span>{% endif %}
+      </td>
+      <td class="acciones">
+        <form method="post" action="{{ url_for('prestamo_devolver', prestamo_id=p.id) }}">
+          <input type="hidden" name="volver_a" value="/admin">
+          <button class="exito chico" type="submit">Devolver</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="tarjeta vacio">No hay libros prestados en este momento.</div>
+{% endif %}
+{% endblock %}

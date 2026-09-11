@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}{{ dueno.nombre }}{% endblock %}
+{% block contenido %}
+<p class="suave"><a href="{{ url_for('duenos') }}">&larr; Todos los dueños</a></p>
+<h1>{{ dueno.nombre }}</h1>
+<p class="subtitulo">
+  {{ dueno.contacto or 'Sin contacto registrado' }}
+  {% if dueno.notas %} · {{ dueno.notas }}{% endif %}
+</p>
+
+<h2 style="margin-top:0">Sus ejemplares</h2>
+{% if libros %}
+<table class="enmarcada">
+  <thead><tr><th>Código</th><th>Libro</th><th>Estado</th></tr></thead>
+  <tbody>
+    {% for l in libros %}
+    <tr>
+      <td class="suave">{{ l.codigo }}</td>
+      <td><a href="{{ url_for('libro_detalle', libro_id=l.id) }}">{{ l.titulo }}</a>
+          <div class="suave">{{ l.autor or '' }}</div></td>
+      <td>
+        {% if l.estudiante %}
+          {% if l.fecha_limite|vencido %}
+            <span class="pastilla vencido">vencido</span>
+          {% else %}
+            <span class="pastilla prestado">prestado</span>
+          {% endif %}
+          <div class="suave">{{ l.estudiante }} · vence {{ l.fecha_limite }}</div>
+        {% else %}
+          <span class="pastilla disponible">disponible</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="tarjeta vacio">Este dueño no tiene ejemplares registrados.</div>
+{% endif %}
+{% endblock %}

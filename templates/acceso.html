@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block titulo %}Verificar mi correo{% endblock %}
+{% block contenido %}
+<h1>Verificar mi correo</h1>
+<p class="subtitulo">
+  Se hace una sola vez. Sirve para saber a quién prestamos cada libro y poder
+  recordarte la fecha de devolución.
+</p>
+
+{% if paso == 'codigo' %}
+<div class="tarjeta" style="max-width:460px">
+  <p>Enviamos un código de 6 dígitos a <strong>{{ correo_pendiente }}</strong>.</p>
+
+  {% if codigo_visible %}
+  <p class="aviso error" style="margin:0 0 1rem">
+    Tu código es <strong style="font-size:1.3rem">{{ codigo_visible }}</strong>
+  </p>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('acceso_verificar') }}">
+    <input type="hidden" name="siguiente" value="{{ siguiente }}">
+    <div class="campos">
+      <div>
+        <label for="codigo">Código</label>
+        <input id="codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code"
+               maxlength="6" required autofocus>
+      </div>
+      <div>
+        <label for="nombre">Tu nombre completo</label>
+        <input id="nombre" name="nombre" placeholder="Como aparece en tu credencial">
+      </div>
+      <div>
+        <label for="matricula">Matrícula (opcional)</label>
+        <input id="matricula" name="matricula">
+      </div>
+    </div>
+    <p style="margin:1rem 0 0"><button class="principal" type="submit">Confirmar</button></p>
+  </form>
+
+  <form method="post" action="{{ url_for('acceso_enviar') }}" style="margin-top:0.8rem">
+    <input type="hidden" name="correo" value="{{ correo_pendiente }}">
+    <input type="hidden" name="siguiente" value="{{ siguiente }}">
+    <button class="chico" type="submit">Enviar otro código</button>
+  </form>
+</div>
+{% else %}
+<form class="tarjeta" method="post" action="{{ url_for('acceso_enviar') }}" style="max-width:460px">
+  <input type="hidden" name="siguiente" value="{{ siguiente }}">
+  <label for="correo">Tu correo</label>
+  <input id="correo" name="correo" type="email" required autofocus
+         placeholder="nombre@tu-correo.mx">
+  <p style="margin:1rem 0 0"><button class="principal" type="submit">Enviarme un código</button></p>
+</form>
+{% endif %}
+{% endblock %}

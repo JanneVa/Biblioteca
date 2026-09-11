@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Etiquetas QR{% endblock %}
+{% block contenido %}
+<div class="encabezado no-imprimir">
+  <div>
+    <h1>Etiquetas QR</h1>
+    <p class="subtitulo">Imprime, corta y pega una etiqueta en cada ejemplar.</p>
+  </div>
+  <div>
+    <a class="boton" href="{{ url_for('libros') }}">Volver</a>
+    <button class="principal" type="button" onclick="window.print()">Imprimir</button>
+  </div>
+</div>
+
+{% if libros %}
+<div class="hoja-etiquetas">
+  {% for l in libros %}
+  <div class="etiqueta">
+    <img src="{{ url_for('qr', codigo=l.codigo) }}" alt="QR {{ l.codigo }}">
+    <div class="datos">
+      <strong>{{ l.titulo }}</strong>
+      <span class="codigo">{{ l.codigo }}</span>
+      {% if l.dueno %}<span>Dueño: {{ l.dueno }}</span>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="tarjeta vacio">No hay libros para etiquetar.</div>
+{% endif %}
+{% endblock %}

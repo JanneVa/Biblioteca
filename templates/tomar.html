@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block titulo %}Llevarme un libro{% endblock %}
+{% block contenido %}
+<h1>Llevarme un libro</h1>
+<p class="subtitulo">
+  Apunta la cámara al código QR pegado en el libro, o al código de barras de la
+  contraportada. También puedes escribir el código a mano.
+</p>
+
+{% if yo %}
+<p class="suave">
+  Entraste como <strong>{{ yo.nombre }}</strong>.
+  Puedes tener hasta {{ limite_prestamos }} libros al mismo tiempo, {{ dias_prestamo }} días cada uno ·
+  <a href="{{ url_for('mis_prestamos') }}">ver mis libros</a>
+</p>
+{% else %}
+<p class="suave">
+  Al escanear te llevamos a la ficha del libro, donde llenas un formulario corto
+  (nombre, correo y el compromiso de devolverlo en {{ dias_prestamo }} días).
+</p>
+{% endif %}
+
+<div class="tarjeta">
+  <div class="modos">
+    <button type="button" id="modo-prestar" aria-pressed="true">Llevarme</button>
+    <button type="button" id="modo-devolver" aria-pressed="false">Devolver</button>
+  </div>
+
+  <div id="lector"></div>
+
+  <p class="no-imprimir" style="margin-top:1rem">
+    <button type="button" class="principal" id="btn-camara">Encender cámara</button>
+    <button type="button" id="btn-detener" hidden>Apagar cámara</button>
+  </p>
+  <p class="suave" id="estado-camara"></p>
+
+  <form class="linea" id="form-manual" style="margin-top:0.5rem">
+    <div style="flex:1 1 240px">
+      <label for="codigo-manual">Código del libro o ISBN</label>
+      <input id="codigo-manual" autocomplete="off" placeholder="IIMAS-0001 o 9788437604947">
+    </div>
+    <button class="principal" type="submit">Buscar</button>
+  </form>
+</div>
+
+<div id="resultado" class="resultado"></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="{{ url_for('static', filename='isbn.js') }}"></script>
+<script src="{{ url_for('static', filename='camara.js') }}"></script>
+<script>
+  window.MODO_ADMIN = false;
+  window.VERIFICADO = {{ 'true' if yo else 'false' }};
+  window.FECHA_LIMITE_DEFAULT = "{{ fecha_limite }}";
+</script>
+<script src="{{ url_for('static', filename='escaner.js') }}"></script>
+{% endblock %}

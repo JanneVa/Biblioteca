@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16223a">
+  <title>{% block titulo %}{{ nombre_sitio }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+<body>
+  <header class="barra">
+    <a class="marca" href="{{ url_for('inicio') }}">{{ nombre_sitio }}</a>
+
+    {% if admin %}
+    <nav>
+      <a href="{{ url_for('panel') }}">Panel</a>
+      <a href="{{ url_for('escanear') }}" class="destacado">Escanear</a>
+      <a href="{{ url_for('prestamos') }}">Préstamos</a>
+      <a href="{{ url_for('libros') }}">Libros</a>
+      <a href="{{ url_for('estudiantes') }}">Estudiantes</a>
+      <a href="{{ url_for('duenos') }}">Dueños</a>
+    </nav>
+    <span class="extremo">
+      <span class="pastilla">encargado</span>
+      <a class="suave" href="{{ url_for('admin_salir') }}">Salir</a>
+    </span>
+    {% else %}
+    <span class="extremo">
+      {% if yo %}
+        <span class="suave">{{ yo.nombre }}</span>
+        <a class="suave" href="{{ url_for('mis_prestamos') }}">Mis libros</a>
+        <a class="suave" href="{{ url_for('salir') }}">Salir</a>
+      {% else %}
+        <a class="suave" href="{{ url_for('acceso') }}">Entrar como estudiante</a>
+        <a class="suave" href="{{ url_for('admin_entrar') }}">Acceso encargado</a>
+      {% endif %}
+    </span>
+    {% endif %}
+  </header>
+
+  <main>
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+      {% for categoria, mensaje in mensajes %}
+        <div class="aviso {{ categoria }}">{{ mensaje }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block contenido %}{% endblock %}
+  </main>
+
+  <footer class="pie no-imprimir">
+    {% if admin %}
+      <a href="{{ url_for('inicio') }}">Ver el sitio como lo ven los estudiantes</a>
+    {% else %}
+      <a href="{{ url_for('admin_entrar') }}">Acceso para encargados</a>
+    {% endif %}
+  </footer>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

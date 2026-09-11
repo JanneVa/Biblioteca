@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block titulo %}Prestar un libro{% endblock %}
+{% block contenido %}
+<p class="suave"><a href="{{ url_for('inicio') }}">&larr; Inicio</a></p>
+<h1>Prestar un libro</h1>
+<p class="subtitulo">
+  Comparte un libro tuyo con la comunidad. Otra persona podrá pedírtelo prestado
+  por {{ dias_prestamo }} días y devolvértelo después.
+</p>
+
+<form class="tarjeta" method="post" action="{{ url_for('prestar') }}">
+  {% if yo %}
+    <p style="margin:0 0 1rem">
+      Quedará registrado a tu nombre: <strong>{{ yo.nombre }}</strong> ({{ yo.correo }}).
+    </p>
+  {% else %}
+    <h2 style="margin-top:0">Tus datos</h2>
+    <div class="campos">
+      <div>
+        <label for="nombre">Tu nombre *</label>
+        <input id="nombre" name="nombre" required autocomplete="name"
+               value="{{ request.form.get('nombre', '') }}">
+      </div>
+      <div>
+        <label for="correo">Tu correo *</label>
+        <input id="correo" name="correo" type="email" required autocomplete="email"
+               placeholder="nombre@tu-correo.mx" value="{{ request.form.get('correo', '') }}">
+      </div>
+    </div>
+    <p class="suave" style="margin:0.6rem 0 0">
+      Te enviaremos un código de 6 dígitos para confirmar tu correo. Se hace una
+      sola vez y sirve para avisarte cuando alguien te lo devuelva.
+    </p>
+  {% endif %}
+
+  <h2>Datos del libro</h2>
+
+  <div class="bloque-camara no-imprimir">
+    <p class="suave" style="margin:0 0 0.6rem">
+      ¿Tienes el libro en la mano? Lee el código de barras (ISBN) con la cámara
+      del celular y llenamos los datos por ti.
+    </p>
+    <div id="lector-prestar"></div>
+    <p style="margin-top:0.8rem">
+      <button type="button" class="principal" id="btn-camara-prestar">Leer con la cámara</button>
+      <button type="button" id="btn-detener-prestar" hidden>Apagar cámara</button>
+    </p>
+    <p class="suave" id="estado-camara-prestar"></p>
+  </div>
+
+  <div class="campos">
+    <div>
+      <label for="isbn">ISBN (código de barras)</label>
+      <input id="isbn" name="isbn" inputmode="numeric" autocomplete="off"
+             placeholder="9788437604947" value="{{ request.form.get('isbn', '') }}">
+      <span class="suave" id="estado-isbn"></span>
+    </div>
+    <div>
+      <label for="titulo">Título *</label>
+      <input id="titulo" name="titulo" required value="{{ request.form.get('titulo', '') }}">
+    </div>
+    <div>
+      <label for="autor">Autor</label>
+      <input id="autor" name="autor" value="{{ request.form.get('autor', '') }}">
+    </div>
+    <div>
+      <label for="editorial">Editorial</label>
+      <input id="editorial" name="editorial" value="{{ request.form.get('editorial', '') }}">
+    </div>
+    <div>
+      <label for="portada">URL de la portada</label>
+      <input id="portada" name="portada" placeholder="https://…"
+             value="{{ request.form.get('portada', '') }}">
+    </div>
+  </div>
+  <p class="suave" style="margin:0.6rem 0 0">
+    Consejo: escribe el ISBN y espera un segundo; buscamos el título, el autor y
+    la portada por ti.
+  </p>
+
+  <p style="margin:1.2rem 0 0">
+    <button class="principal" type="submit">
+      {% if yo %}Poner mi libro disponible{% else %}Continuar{% endif %}
+    </button>
+  </p>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="{{ url_for('static', filename='isbn.js') }}"></script>
+<script src="{{ url_for('static', filename='camara.js') }}"></script>
+<script>
+  (function () {
+    var isbn = document.getElementById("isbn");
+    var estado = document.getElementById("estado-isbn");
+    if (!isbn) return;
+    var ultimo = "";
+
+    function poner(id, texto) {
+      var campo = document.getElementById(id);
+      if (campo && texto && !campo.value) {
+        campo.value = texto;
+        campo.classList.add("campo-llenado");
+      }
+    }
+
+    async function autocompletar(valor) {
+      valor = (valor || isbn.value).trim();
+      if (valor === ultimo || !window.LibroIsbn.esIsbn(valor)) return false;
+      ultimo = valor;
+      estado.textContent = "Buscando…";
+      var datos = await window.LibroIsbn.datosDesdeIsbn(valor);
+      if (!datos) { estado.textContent = "No lo encontramos; llénalo a mano."; return false; }
+      estado.textContent = "¡Encontrado! Revisa los datos.";
+      poner("titulo", datos.titulo);
+      poner("autor", datos.autor);
+      poner("editorial", datos.editorial);
+      poner("portada", datos.portada);
+      return true;
+    }
+
+    isbn.addEventListener("change", function () { autocompletar(); });
+    isbn.addEventListener("blur", function () { autocompletar(); });
+
+    // Lector del código de barras con la cámara del celular.
+    var btnCam = document.getElementById("btn-camara-prestar");
+    var btnStop = document.getElementById("btn-detener-prestar");
+    var estadoCam = document.getElementById("estado-camara-prestar");
+
+    if (btnCam && window.CamaraCodigos) {
+      btnCam.onclick = async function () {
+        estadoCam.textContent = "Encendiendo cámara…";
+        try {
+          await window.CamaraCodigos.iniciar("lector-prestar", async function (texto) {
+            var limpio = window.LibroIsbn.normalizar(texto);
+            if (!window.LibroIsbn.esIsbn(limpio)) {
+              estadoCam.textContent =
+                "Eso no parece un ISBN. Apunta al código de barras de la contraportada.";
+              return;
+            }
+            isbn.value = limpio;
+            isbn.classList.add("campo-llenado");
+            await autocompletar(limpio);
+            await window.CamaraCodigos.detener();
+            estadoCam.textContent = "Código leído. Revisa los datos aquí abajo.";
+            btnCam.hidden = false;
+            btnStop.hidden = true;
+          }, { pausaMs: 2000 });
+          estadoCam.textContent =
+            "Apunta al código de barras de la contraportada (15–25 cm, buena luz, barra horizontal).";
+          btnCam.hidden = true;
+          btnStop.hidden = false;
+        } catch (e) {
+          estadoCam.textContent = String(e.message || e);
+        }
+      };
+
+      btnStop.onclick = async function () {
+        await window.CamaraCodigos.detener();
+        estadoCam.textContent = "Cámara apagada.";
+        btnCam.hidden = false;
+        btnStop.hidden = true;
+      };
+
+      window.addEventListener("beforeunload", function () {
+        window.CamaraCodigos.detener();
+      });
+    }
+  })();
+</script>
+{% endblock %}

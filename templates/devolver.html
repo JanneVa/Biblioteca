@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}Devolver un libro{% endblock %}
+{% block contenido %}
+<p class="suave"><a href="{{ url_for('inicio') }}">&larr; Inicio</a></p>
+<h1>Devolver un libro</h1>
+<p class="subtitulo">{{ yo.nombre }} · {{ yo.correo }}</p>
+
+{% if activos %}
+<p class="suave">Marca el libro que estás regresando.</p>
+{% for p in activos %}
+<div class="tarjeta">
+  <div style="display:flex; gap:1rem; align-items:flex-start">
+    <img class="portada" src="{{ p.portada or url_for('static', filename='sin-portada.svg') }}" alt="">
+    <div style="flex:1">
+      <a href="{{ url_for('ficha', libro_id=p.libro_id) }}"><strong>{{ p.titulo }}</strong></a>
+      {% if p.fecha_limite|vencido %}<span class="pastilla vencido">vencido</span>{% endif %}
+      <div class="suave">
+        {{ p.autor or '' }} · {{ p.codigo }}{% if p.dueno %} · presta {{ p.dueno }}{% endif %}
+      </div>
+      <p style="margin:0.5rem 0">
+        Lo tomaste el {{ p.fecha_prestamo }} · hay que devolverlo el
+        <strong>{{ p.fecha_limite }}</strong> ({{ p.fecha_limite|faltan }}).
+      </p>
+      <form method="post" action="{{ url_for('prestamo_devolver', prestamo_id=p.id) }}">
+        <input type="hidden" name="volver_a" value="/devolver">
+        <button class="exito" type="submit">Ya lo devolví</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% else %}
+<div class="tarjeta vacio">
+  No tienes libros pendientes de devolver.
+  <a href="{{ url_for('catalogo') }}">Llévate uno</a>.
+</div>
+{% endif %}
+
+<p class="suave" style="margin-top:1rem">
+  <a href="{{ url_for('mis_prestamos') }}">Ver todo mi historial</a>
+</p>
+{% endblock %}

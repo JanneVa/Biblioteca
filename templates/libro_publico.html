@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block titulo %}{{ libro.titulo }}{% endblock %}
+{% block contenido %}
+<p class="suave"><a href="{{ url_for('catalogo') }}">&larr; Catálogo</a></p>
+
+<div class="tarjeta">
+  <div style="display:flex; gap:1.2rem; align-items:flex-start; flex-wrap:wrap">
+    <img class="portada" style="width:110px;height:154px"
+         src="{{ libro.portada or url_for('static', filename='sin-portada.svg') }}" alt="">
+    <div style="flex:1 1 260px">
+      <h1 style="margin-bottom:0.2rem">{{ libro.titulo }}</h1>
+      <p class="subtitulo" style="margin-bottom:0.6rem">
+        {{ libro.autor or 'Autor no registrado' }}
+        {% if libro.editorial %} · {{ libro.editorial }}{% endif %}
+      </p>
+
+      {% if promedio %}
+      <p style="margin:0 0 0.6rem">
+        <span class="estrellas">{% for n in range(1, 6) %}{{ '★' if n <= promedio|round(0, 'common')|int else '☆' }}{% endfor %}</span>
+        <span class="suave">{{ promedio }} de 5 · {{ resenas|length }} reseña{{ 's' if resenas|length != 1 }}</span>
+      </p>
+      {% endif %}
+
+      <p class="suave" style="margin:0 0 0.8rem">
+        Lo presta <strong>{{ libro.dueno or 'la biblioteca' }}</strong> · código {{ libro.codigo }}
+      </p>
+
+      {% if activo %}
+        <p style="margin:0">
+          {% if activo.fecha_limite|vencido %}
+            <span class="pastilla vencido">vencido</span>
+          {% else %}
+            <span class="pastilla prestado">prestado</span>
+          {% endif %}
+          Lo está leyendo <strong>{{ activo.estudiante }}</strong>,
+          {{ activo.fecha_limite|faltan }} para que lo regrese
+          (a más tardar el {{ activo.fecha_limite }}).
+        </p>
+        {% if es_mio %}
+        <form method="post" action="{{ url_for('prestamo_devolver', prestamo_id=activo.id) }}"
+              style="margin-top:0.8rem">
+          <input type="hidden" name="volver_a" value="/libro/{{ libro.id }}">
+          <button class="exito" type="submit">Ya lo devolví</button>
+        </form>
+        {% endif %}
+      {% else %}
+        <p style="margin:0"><span class="pastilla disponible">disponible</span></p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if not activo %}
+<h2 style="margin-top:1.6rem">Llevarme este libro</h2>
+<form class="tarjeta" method="post" action="{{ url_for('tomar_libro', libro_id=libro.id) }}">
+  {% if yo %}
+    <p style="margin:0 0 0.8rem">
+      Quedará registrado a nombre de <strong>{{ yo.nombre }}</strong> ({{ yo.correo }}).
+    </p>
+  {% else %}
+    <div class="campos">
+      <div>
+        <label for="nombre">Tu nombre completo *</label>
+        <input id="nombre" name="nombre" required autocomplete="name">
+      </div>
+      <div>
+        <label for="correo">Tu correo *</label>
+        <input id="correo" name="correo" type="email" required autocomplete="email"
+               placeholder="nombre@tu-correo.mx">
+      </div>
+    </div>
+    <p class="suave" style="margin:0.6rem 0 0.8rem">
+      Te enviaremos un código de 6 dígitos para confirmar que el correo es tuyo.
+      Es la única vez que lo pedimos.
+    </p>
+  {% endif %}
+
+  <label class="casilla">
+    <input type="checkbox" name="compromiso" value="1" required>
+    <span>{{ texto_compromiso }}</span>
+  </label>
+
+  <p style="margin:1rem 0 0">
+    <button class="principal" type="submit">Me lo llevo</button>
+  </p>
+</form>
+{% endif %}
+
+<h2>Quién lo ha leído</h2>
+{% if lectores %}
+<table class="enmarcada">
+  <thead><tr><th>Lector</th><th>Lo tomó</th><th>Lo devolvió</th></tr></thead>
+  <tbody>
+    {% for p in lectores %}
+    <tr>
+      <td>{{ p.estudiante }}</td>
+      <td class="suave">{{ p.fecha_prestamo }}</td>
+      <td class="suave">{{ p.fecha_devolucion }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="tarjeta vacio">
+  {% if activo %}Es la primera persona que se lo lleva.{% else %}Nadie lo ha leído todavía.{% endif %}
+</div>
+{% endif %}
+
+<h2>Reseñas</h2>
+{% if resenas %}
+  {% for r in resenas %}
+  <div class="tarjeta" style="padding:0.9rem 1.2rem">
+    <span class="estrellas">{% for n in range(1, 6) %}{{ '★' if n <= r.estrellas else '☆' }}{% endfor %}</span>
+    <strong style="margin-left:0.4rem">{{ r.estudiante }}</strong>
+    {% if r.texto %}<p style="margin:0.4rem 0 0">{{ r.texto }}</p>{% endif %}
+  </div>
+  {% endfor %}
+{% else %}
+<div class="tarjeta vacio">Todavía nadie ha opinado de este libro.</div>
+{% endif %}
+
+{% if puedo_opinar %}
+<h2 id="resena">{{ 'Cambiar mi reseña' if mi_resena else 'Dejar mi reseña' }}</h2>
+<form class="tarjeta" method="post" action="{{ url_for('resena', libro_id=libro.id) }}">
+  <label>¿Qué te pareció?</label>
+  <div class="selector-estrellas">
+    {% for n in [5, 4, 3, 2, 1] %}
+      <input type="radio" id="e{{ n }}" name="estrellas" value="{{ n }}" required
+             {% if mi_resena and mi_resena.estrellas == n %}checked{% endif %}>
+      <label for="e{{ n }}" title="{{ n }} de 5">★</label>
+    {% endfor %}
+  </div>
+  <div style="margin-top:0.8rem">
+    <label for="texto">Un comentario breve (opcional)</label>
+    <textarea id="texto" name="texto" maxlength="1000"
+              placeholder="¿Lo recomendarías? ¿A quién?">{{ mi_resena.texto if mi_resena and mi_resena.texto else '' }}</textarea>
+  </div>
+  <p style="margin:1rem 0 0"><button class="principal" type="submit">Publicar</button></p>
+</form>
+{% elif yo %}
+<p class="suave">Podrás opinar de este libro cuando te lo lleves.</p>
+{% endif %}
+{% endblock %}

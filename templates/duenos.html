@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titulo %}Dueños{% endblock %}
+{% block contenido %}
+<h1>Dueños de los libros</h1>
+<p class="subtitulo">A quién hay que devolverle cada ejemplar.</p>
+
+{% if duenos %}
+<table class="enmarcada">
+  <thead><tr><th>Nombre</th><th>Contacto</th><th>Ejemplares</th><th>Prestados ahora</th></tr></thead>
+  <tbody>
+    {% for d in duenos %}
+    <tr>
+      <td>
+        <a href="{{ url_for('dueno_detalle', dueno_id=d.id) }}">{{ d.nombre }}</a>
+        {% if d.notas %}<div class="suave">{{ d.notas }}</div>{% endif %}
+      </td>
+      <td class="suave">{{ d.contacto or '—' }}</td>
+      <td>{{ d.total }}</td>
+      <td>{% if d.prestados %}<span class="pastilla prestado">{{ d.prestados }}</span>{% else %}0{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="tarjeta vacio">Todavía no hay dueños registrados.</div>
+{% endif %}
+
+<h2>Agregar dueño</h2>
+<form class="tarjeta" method="post" action="{{ url_for('dueno_nuevo') }}">
+  <div class="campos">
+    <div><label for="nombre">Nombre *</label><input id="nombre" name="nombre" required></div>
+    <div><label for="contacto">Contacto</label><input id="contacto" name="contacto" placeholder="Teléfono o correo"></div>
+    <div><label for="notas">Notas</label><input id="notas" name="notas" placeholder="Opcional"></div>
+  </div>
+  <p style="margin:1rem 0 0"><button class="principal" type="submit">Guardar dueño</button></p>
+</form>
+{% endblock %}

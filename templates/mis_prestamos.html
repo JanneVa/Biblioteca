@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block titulo %}Mis libros{% endblock %}
+{% block contenido %}
+<h1>Mis libros</h1>
+<p class="subtitulo">{{ yo.nombre }} · {{ yo.correo }}</p>
+
+{% set activos = historial | selectattr('fecha_devolucion', 'none') | list %}
+
+{% if activos %}
+<h2 style="margin-top:0">Los tengo ahora</h2>
+{% for p in activos %}
+<div class="tarjeta">
+  <div style="display:flex; gap:1rem; align-items:flex-start">
+    <img class="portada" src="{{ p.portada or url_for('static', filename='sin-portada.svg') }}" alt="">
+    <div style="flex:1">
+      <a href="{{ url_for('ficha', libro_id=p.libro_id) }}"><strong>{{ p.titulo }}</strong></a>
+      {% if p.fecha_limite|vencido %}<span class="pastilla vencido">vencido</span>{% endif %}
+      <div class="suave">
+        {{ p.autor or '' }} · {{ p.codigo }}{% if p.dueno %} · presta {{ p.dueno }}{% endif %}
+      </div>
+      <p style="margin:0.5rem 0">
+        Lo tomaste el {{ p.fecha_prestamo }} y hay que devolverlo antes del
+        <strong>{{ p.fecha_limite }}</strong> ({{ p.fecha_limite|faltan }}).
+      </p>
+      <form method="post" action="{{ url_for('prestamo_devolver', prestamo_id=p.id) }}">
+        <input type="hidden" name="volver_a" value="/mis-prestamos">
+        <button class="exito" type="submit">Ya lo devolví</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% else %}
+<div class="tarjeta vacio">
+  No tienes libros prestados. <a href="{{ url_for('tomar') }}">Llévate uno</a>.
+</div>
+{% endif %}
+
+<h2>Historial</h2>
+{% if historial %}
+<table class="enmarcada">
+  <thead><tr><th>Libro</th><th>Tomado</th><th>Fecha límite</th><th>Devuelto</th></tr></thead>
+  <tbody>
+    {% for p in historial %}
+    <tr>
+      <td>
+        <a href="{{ url_for('ficha', libro_id=p.libro_id) }}">{{ p.titulo }}</a>
+        <div class="suave">{{ p.codigo }}</div>
+      </td>
+      <td>{{ p.fecha_prestamo }}</td>
+      <td>{{ p.fecha_limite }}</td>
+      <td>
+        {{ p.fecha_devolucion or '—' }}
+        {% if p.fecha_devolucion %}
+          <a class="suave" href="{{ url_for('ficha', libro_id=p.libro_id) }}#resena">dejar reseña</a>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="tarjeta vacio">Todavía no has pedido ningún libro.</div>
+{% endif %}
+{% endblock %}

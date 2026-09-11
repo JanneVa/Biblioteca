@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}{{ nombre_sitio }}{% endblock %}
+{% block contenido %}
+<div class="bienvenida">
+  <h1>{{ nombre_sitio }}</h1>
+  <p class="subtitulo">¿Qué quieres hacer hoy?</p>
+</div>
+
+<div class="acciones">
+  <a class="accion" href="{{ url_for('prestar') }}">
+    <strong>Prestar un libro</strong>
+    <span class="suave">Tienes un libro y quieres compartirlo. Registra tus datos
+      y los del libro para que alguien más lo disfrute.</span>
+    <span class="boton principal">Prestar</span>
+  </a>
+
+  <a class="accion" href="{{ url_for('catalogo') }}">
+    <strong>Tomar un libro</strong>
+    <span class="suave">Mira los libros disponibles, elige el que te guste y
+      llévatelo por {{ dias_prestamo }} días.</span>
+    <span class="boton principal">Ver disponibles</span>
+  </a>
+
+  <a class="accion" href="{{ url_for('devolver') }}">
+    <strong>Devolver un libro</strong>
+    <span class="suave">Ya terminaste de leer. Regístralo como devuelto en un par
+      de clics.</span>
+    <span class="boton principal">Devolver</span>
+  </a>
+</div>
+
+<p class="suave" style="text-align:center; margin-top:1.5rem">
+  {% if yo %}
+    Entraste como <strong>{{ yo.nombre }}</strong> ·
+    <a href="{{ url_for('mis_prestamos') }}">ver mis libros</a>
+  {% else %}
+    ¿Ya te habías registrado? <a href="{{ url_for('acceso') }}">Entra con tu correo</a>
+  {% endif %}
+</p>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block titulo %}Escanear{% endblock %}
+{% block contenido %}
+<h1>Escanear libro</h1>
+<p class="subtitulo">
+  Registra préstamos y devoluciones a nombre de cualquier estudiante. Si el
+  código no existe, aquí mismo puedes dar de alta el ejemplar.
+</p>
+
+<div class="tarjeta">
+  <div class="modos">
+    <button type="button" id="modo-prestar" aria-pressed="true">Prestar</button>
+    <button type="button" id="modo-devolver" aria-pressed="false">Devolver</button>
+  </div>
+
+  <div id="lector"></div>
+
+  <p class="no-imprimir" style="margin-top:1rem">
+    <button type="button" class="principal" id="btn-camara">Encender cámara</button>
+    <button type="button" id="btn-detener" hidden>Apagar cámara</button>
+  </p>
+  <p class="suave" id="estado-camara"></p>
+
+  <form class="linea" id="form-manual" style="margin-top:0.5rem">
+    <div style="flex:1 1 240px">
+      <label for="codigo-manual">Código o ISBN a mano</label>
+      <input id="codigo-manual" autocomplete="off" placeholder="IIMAS-0001 o 9788437604947">
+    </div>
+    <button class="principal" type="submit">Buscar</button>
+  </form>
+</div>
+
+<div id="resultado" class="resultado"></div>
+
+<template id="tpl-estudiantes">
+  <select class="sel-estudiante">
+    <option value="">Elige un estudiante</option>
+    {% for e in estudiantes %}
+      <option value="{{ e.id }}">{{ e.nombre }}{% if e.matricula %} ({{ e.matricula }}){% endif %}</option>
+    {% endfor %}
+  </select>
+</template>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="{{ url_for('static', filename='isbn.js') }}"></script>
+<script src="{{ url_for('static', filename='camara.js') }}"></script>
+<script>
+  window.MODO_ADMIN = true;
+  window.VERIFICADO = true;
+  window.FECHA_LIMITE_DEFAULT = "{{ fecha_limite }}";
+  window.HAY_ESTUDIANTES = {{ 'true' if estudiantes else 'false' }};
+</script>
+<script src="{{ url_for('static', filename='escaner.js') }}"></script>
+{% endblock %}

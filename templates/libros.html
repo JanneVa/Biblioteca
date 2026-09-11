@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Libros</h1>
+    <p class="subtitulo">Cada renglón es un ejemplar físico con su propio código.</p>
+  </div>
+  <a class="boton chico" href="{{ url_for('etiquetas') }}">Imprimir etiquetas QR</a>
+</div>
+
+<form class="linea tarjeta" method="get">
+  <div style="flex:1 1 260px">
+    <label for="q">Buscar por título, autor, ISBN, código o dueño</label>
+    <input id="q" name="q" value="{{ q }}" placeholder="Ej. Cien años de soledad">
+  </div>
+  <input type="hidden" name="estado" value="{{ estado }}">
+  <button class="principal" type="submit">Buscar</button>
+  {% if q %}<a class="boton" href="{{ url_for('libros', estado=estado) }}">Limpiar</a>{% endif %}
+</form>
+
+<div class="modos" style="margin-bottom:1rem">
+  {% for clave, nombre in [('activos','Activos'), ('baja','De baja'), ('todos','Todos')] %}
+    <a class="boton {% if estado == clave %}principal{% endif %}"
+       href="{{ url_for('libros', estado=clave, q=q) }}">{{ nombre }}</a>
+  {% endfor %}
+</div>
+
+{% if libros %}
+<table class="enmarcada">
+  <thead>
+    <tr><th>Código</th><th>Libro</th><th>Dueño</th><th>Estado</th></tr>
+  </thead>
+  <tbody>
+    {% for l in libros %}
+    <tr{% if not l.activo %} class="fila-baja"{% endif %}>
+      <td class="suave">{{ l.codigo }}</td>
+      <td>
+        <a href="{{ url_for('libro_detalle', libro_id=l.id) }}">{{ l.titulo }}</a>
+        {% if not l.activo %}<span class="pastilla baja">de baja</span>{% endif %}
+        <div class="suave">{{ l.autor or 'Autor no registrado' }}{% if l.isbn %} · ISBN {{ l.isbn }}{% endif %}</div>
+      </td>
+      <td>{{ l.dueno or '—' }}</td>
+      <td>
+        {% if not l.activo %}
+          <span class="pastilla baja">no se presta</span>
+        {% elif l.prestamo_id %}
+          {% if l.fecha_limite|vencido %}
+            <span class="pastilla vencido">vencido</span>
+          {% else %}
+            <span class="pastilla prestado">prestado</span>
+          {% endif %}
+          <div class="suave">{{ l.estudiante }} · vence {{ l.fecha_limite }}</div>
+        {% else %}
+          <span class="pastilla disponible">disponible</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="tarjeta vacio">
+  {% if q %}Ningún libro coincide con «{{ q }}».{% else %}Todavía no hay libros registrados.{% endif %}
+</div>
+{% endif %}
+
+<h2>Registrar un ejemplar</h2>
+
+<div class="tarjeta bloque-escaneo">
+  <strong>Escanear código de barras (ISBN)</strong>
+  <p class="suave" style="margin:0.3rem 0 0.8rem">
+    Lee el código de la contraportada y el formulario se llena solo. También puedes
+    usar un lector USB apuntando al campo ISBN.
+  </p>
+  <div id="lector-registro"></div>
+  <p style="margin:0.8rem 0 0">
+    <button type="button" class="principal" id="btn-camara-registro">Encender cámara</button>
+    <button type="button" id="btn-detener-registro" hidden>Apagar cámara</button>
+    <button type="button" id="btn-usb-registro">Lector USB → ISBN</button>
+  </p>
+  <p class="suave" id="estado-registro" style="margin:0.5rem 0 0"></p>
+  <div id="aviso-registro" class="aviso ok" hidden></div>
+</div>
+
+<form class="tarjeta" id="form-libro" method="post" action="{{ url_for('libro_nuevo') }}">
+  <div class="campos">
+    <div>
+      <label for="codigo">Código del ejemplar</label>
+      <input id="codigo" name="codigo" value="{{ codigo_sugerido }}">
+    </div>
+    <div>
+      <label for="titulo">Título *</label>
+      <input id="titulo" name="titulo" required>
+    </div>
+    <div>
+      <label for="autor">Autor</label>
+      <input id="autor" name="autor">
+    </div>
+    <div>
+      <label for="isbn">ISBN</label>
+      <input id="isbn" name="isbn" inputmode="numeric">
+    </div>
+    <div>
+      <label for="editorial">Editorial</label>
+      <input id="editorial" name="editorial">
+    </div>
+    <div>
+      <label for="dueno_id">Dueño</label>
+      <select id="dueno_id" name="dueno_id">
+        <option value="">Sin asignar</option>
+        {% for d in duenos %}<option value="{{ d.id }}">{{ d.nombre }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="portada">URL de la portada</label>
+      <input id="portada" name="portada">
+    </div>
+    <div>
+      <label for="notas">Notas</label>
+      <input id="notas" name="notas" placeholder="Ej. pasta dura, subrayado">
+    </div>
+  </div>
+  <p style="margin:1rem 0 0"><button class="principal" type="submit">Guardar libro</button></p>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="{{ url_for('static', filename='isbn.js') }}"></script>
+<script src="{{ url_for('static', filename='camara.js') }}"></script>
+<script src="{{ url_for('static', filename='registro-libro.js') }}"></script>
+{% endblock %}
