@@ -35,16 +35,23 @@ def enviar(destino, asunto, cuerpo):
     usuario = os.environ["SMTP_USER"]
     clave = os.environ["SMTP_PASSWORD"]
 
-    if puerto == 465:
-        with smtplib.SMTP_SSL(host, puerto, timeout=20) as s:
-            s.login(usuario, clave)
-            s.send_message(mensaje)
-    else:
-        with smtplib.SMTP(host, puerto, timeout=20) as s:
-            s.starttls()
-            s.login(usuario, clave)
-            s.send_message(mensaje)
-    return True
+    try:
+        if puerto == 465:
+            with smtplib.SMTP_SSL(host, puerto, timeout=20) as s:
+                s.login(usuario, clave)
+                s.send_message(mensaje)
+        else:
+            with smtplib.SMTP(host, puerto, timeout=20) as s:
+                s.starttls()
+                s.login(usuario, clave)
+                s.send_message(mensaje)
+        return True
+    except Exception as e:
+        # No dejamos que un problema de correo tumbe la aplicación (error 500).
+        # Se registra el motivo real en la consola y se devuelve False para que
+        # el sitio muestre el código en pantalla como respaldo.
+        print(f"[correo] no se pudo enviar a {destino}: {e}", flush=True)
+        return False
 
 
 def enviar_codigo(destino, codigo, minutos):

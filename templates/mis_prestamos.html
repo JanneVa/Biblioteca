@@ -4,10 +4,37 @@
 <h1>Mis libros</h1>
 <p class="subtitulo">{{ yo.nombre }} · {{ yo.correo }}</p>
 
+{% if ofrecidos %}
+<h2 style="margin-top:0">Los ofrecí para prestar</h2>
+{% for l in ofrecidos %}
+<div class="tarjeta">
+  <div style="display:flex; gap:1rem; align-items:flex-start">
+    <img class="portada" src="{{ l.portada or url_for('static', filename='sin-portada.svg') }}" alt="">
+    <div style="flex:1">
+      <a href="{{ url_for('ficha', libro_id=l.libro_id) }}"><strong>{{ l.titulo }}</strong></a>
+      {% if l.prestado_a %}
+        <span class="pastilla prestado">prestado</span>
+      {% else %}
+        <span class="pastilla disponible">disponible</span>
+      {% endif %}
+      <div class="suave">{{ l.autor or '' }} · {{ l.codigo }}</div>
+      {% if l.prestado_a %}
+      <p style="margin:0.5rem 0">
+        Ahora lo tiene <strong>{{ l.prestado_a }}</strong>, hasta el {{ l.fecha_limite }}.
+      </p>
+      {% else %}
+      <p style="margin:0.5rem 0" class="suave">Disponible para que alguien lo tome.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endif %}
+
 {% set activos = historial | selectattr('fecha_devolucion', 'none') | list %}
 
 {% if activos %}
-<h2 style="margin-top:0">Los tengo ahora</h2>
+<h2{% if not ofrecidos %} style="margin-top:0"{% endif %}>Los tengo ahora</h2>
 {% for p in activos %}
 <div class="tarjeta">
   <div style="display:flex; gap:1rem; align-items:flex-start">

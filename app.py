@@ -6,6 +6,15 @@ from datetime import date, timedelta
 from functools import wraps
 from urllib.parse import urlparse
 
+# Carga las variables de un archivo .env local (correo, base de datos, etc.).
+# Debe ocurrir antes de importar db, que lee DATABASE_URL al importarse.
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv()
+except ModuleNotFoundError:
+    pass
+
 import qrcode
 from flask import (
     Flask,
@@ -696,7 +705,28 @@ def mis_prestamos():
             BASE_PRESTAMO + " WHERE p.estudiante_id = ? ORDER BY p.fecha_prestamo DESC",
             (yo["id"],),
         ).fetchall()
-    return render_template("mis_prestamos.html", historial=historial)
+        # Libros que este estudiante ofreció para prestar. El vínculo es por
+        # correo: al ofrecer un libro se crea un dueño con contacto = su correo.
+        ofrecidos = con.execute(
+            """
+            SELECT l.id AS libro_id, l.codigo, l.titulo, l.autor, l.portada,
+                   pa.estudiante AS prestado_a, pa.fecha_limite
+            FROM libros l
+            JOIN duenos d ON d.id = l.dueno_id
+            LEFT JOIN (
+                SELECT p.libro_id, e.nombre AS estudiante, p.fecha_limite
+                FROM prestamos p
+                JOIN estudiantes e ON e.id = p.estudiante_id
+                WHERE p.fecha_devolucion IS NULL
+            ) pa ON pa.libro_id = l.id
+            WHERE d.contacto = ? AND l.activo = 1
+            ORDER BY l.titulo
+            """,
+            (yo["correo"],),
+        ).fetchall()
+    return render_template(
+        "mis_prestamos.html", historial=historial, ofrecidos=ofrecidos
+    )
 
 
 # ------------------------------------------------- acceso del estudiante (correo)
@@ -762,8 +792,8 @@ def enviar_codigo_a(destino, siguiente):
     else:
         session["codigo_visible"] = codigo
         flash(
-            "El servidor de correo no está configurado, así que el código se "
-            "muestra aquí abajo en lugar de enviarse.",
+            "No se pudo enviar el correo (revisa la configuración del SMTP), "
+            "así que el código se muestra aquí abajo en lugar de enviarse.",
             "error",
         )
     return redirect(url_for("acceso", siguiente=siguiente))
