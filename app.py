@@ -31,8 +31,6 @@ from flask import (
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from werkzeug.middleware.proxy_fix import ProxyFix
-from werkzeug.security import check_password_hash, generate_password_hash
-
 import correo as servicio_correo
 import db
 
@@ -260,13 +258,62 @@ def es_admin():
 
 
 def estudiante_actual():
-    """Devuelve el estudiante de la sesión, o None si no ha verificado su correo."""
+    """Devuelve el estudiante de la sesión, o None si no ha entrado."""
     if not session.get("estudiante_id"):
         return None
     with db.conectar() as con:
         return con.execute(
             "SELECT * FROM estudiantes WHERE id = ?", (session["estudiante_id"],)
         ).fetchone()
+
+
+def identificar_estudiante(nombre, correo, matricula=None):
+    """Crea o reutiliza un estudiante por correo y abre su sesión.
+
+    Devuelve (estudiante, None) si todo bien, o (None, mensaje_de_error).
+    El correo basta como control; no se pide código de verificación.
+    """
+    destino = correo_valido(correo)
+    if not destino:
+        return None, "Escribe un correo válido."
+    nombre = limpiar(nombre, MAX["nombre"])
+    matricula = limpiar(matricula, MAX["matricula"]) if matricula else None
+
+    with db.conectar() as con:
+        est = con.execute(
+            "SELECT * FROM estudiantes WHERE correo = ?", (destino,)
+        ).fetchone()
+        if est:
+            if est["bloqueado"]:
+                return None, (
+                    "Esta cuenta está suspendida. Busca a la persona "
+                    "encargada de los libros."
+                )
+            estudiante_id = est["id"]
+            if nombre and (not est["nombre"] or est["nombre"] == "Anónimo"):
+                con.execute(
+                    "UPDATE estudiantes SET nombre = ? WHERE id = ?",
+                    (nombre, estudiante_id),
+                )
+            if matricula and not est["matricula"]:
+                con.execute(
+                    "UPDATE estudiantes SET matricula = ? WHERE id = ?",
+                    (matricula, estudiante_id),
+                )
+        else:
+            if not nombre:
+                return None, "Escribe tu nombre completo."
+            estudiante_id = con.insertar(
+                "INSERT INTO estudiantes (nombre, correo, matricula) VALUES (?,?,?)",
+                (nombre, destino, matricula),
+            )
+        est = con.execute(
+            "SELECT * FROM estudiantes WHERE id = ?", (estudiante_id,)
+        ).fetchone()
+
+    session.permanent = True
+    session["estudiante_id"] = estudiante_id
+    return est, None
 
 
 def solo_admin(vista):
@@ -514,35 +561,40 @@ def prestar():
         return render_template("prestar.html")
 
     yo = estudiante_actual()
-    if yo:
-        with db.conectar() as con:
-            libro_id, codigo = registrar_libro_ofrecido(
-                con, datos, yo["nombre"], yo["correo"]
-            )
-        flash(
-            f"¡Gracias! Tu libro quedó disponible con el código {codigo}. "
-            "Ya cualquiera puede pedírtelo prestado.",
-            "ok",
+    if not yo:
+        yo, error = identificar_estudiante(
+            request.form.get("nombre"), request.form.get("correo")
         )
-        return redirect(url_for("ficha", libro_id=libro_id))
+        if error:
+            flash(error, "error")
+            return render_template("prestar.html")
 
-    nombre = limpiar(request.form.get("nombre"), MAX["nombre"])
-    destino = correo_valido(request.form.get("correo"))
-    if not nombre or not destino:
-        flash("Escribe tu nombre y un correo válido para registrar tu libro.", "error")
-        return render_template("prestar.html")
+    with db.conectar() as con:
+        libro_id, codigo = registrar_libro_ofrecido(
+            con, datos, yo["nombre"], yo["correo"]
+        )
+    flash(
+        f"¡Gracias! Tu libro quedó disponible con el código {codigo}. "
+        "Ya cualquiera puede pedírtelo prestado.",
+        "ok",
+    )
+    return redirect(url_for("ficha", libro_id=libro_id))
 
-    session["libro_ofrecido"] = datos
-    session["nombre_pendiente"] = nombre
-    return enviar_codigo_a(destino, "/prestar")
 
-
-@app.route("/devolver")
+@app.route("/devolver", methods=["GET", "POST"])
+@limiter.limit("30 per hour; 10 per minute", methods=["POST"])
 def devolver():
     """Pantalla sencilla para regresar un libro: muestra lo que tienes prestado."""
     yo = estudiante_actual()
+    if request.method == "POST" and not yo:
+        yo, error = identificar_estudiante(
+            request.form.get("nombre"), request.form.get("correo")
+        )
+        if error:
+            flash(error, "error")
+            return render_template("devolver.html", activos=[])
     if not yo:
-        return redirect(url_for("acceso", siguiente="/devolver"))
+        return render_template("devolver.html", activos=[])
     with db.conectar() as con:
         activos = con.execute(
             BASE_PRESTAMO
@@ -627,30 +679,27 @@ def tomar_libro(libro_id):
             return redirect(url_for("ficha", libro_id=libro_id))
 
     yo = estudiante_actual()
-    if yo:
-        if yo["bloqueado"]:
-            flash("Tu cuenta está suspendida. Busca a la persona encargada.", "error")
+    if not yo:
+        yo, error = identificar_estudiante(
+            request.form.get("nombre"), request.form.get("correo")
+        )
+        if error:
+            flash(error, "error")
             return redirect(url_for("ficha", libro_id=libro_id))
-        with db.conectar() as con:
-            problema = crear_prestamo(con, libro_id, yo["id"], "estudiante")
-        if problema:
-            flash(problema, "error")
-        else:
-            flash(
-                f"Listo. El libro es tuyo hasta el {db.fecha_limite_default()}.",
-                "ok",
-            )
+    if yo["bloqueado"]:
+        flash("Tu cuenta está suspendida. Busca a la persona encargada.", "error")
         return redirect(url_for("ficha", libro_id=libro_id))
 
-    nombre = limpiar(request.form.get("nombre"), MAX["nombre"])
-    destino = correo_valido(request.form.get("correo"))
-    if not nombre or not destino:
-        flash("Escribe tu nombre y un correo válido.", "error")
-        return redirect(url_for("ficha", libro_id=libro_id))
-
-    session["libro_pendiente"] = libro_id
-    session["nombre_pendiente"] = nombre
-    return enviar_codigo_a(destino, f"/libro/{libro_id}")
+    with db.conectar() as con:
+        problema = crear_prestamo(con, libro_id, yo["id"], "estudiante")
+    if problema:
+        flash(problema, "error")
+    else:
+        flash(
+            f"Listo. El libro es tuyo hasta el {db.fecha_limite_default()}.",
+            "ok",
+        )
+    return redirect(url_for("ficha", libro_id=libro_id))
 
 
 @app.route("/libro/<int:libro_id>/resena", methods=["POST"])
@@ -658,7 +707,8 @@ def tomar_libro(libro_id):
 def resena(libro_id):
     yo = estudiante_actual()
     if not yo:
-        return redirect(url_for("acceso", siguiente=f"/libro/{libro_id}"))
+        flash("Escribe tu nombre y correo al pedir el libro, o ve a Mis libros.", "error")
+        return redirect(url_for("ficha", libro_id=libro_id))
     try:
         estrellas = int(request.form.get("estrellas", 0))
     except ValueError:
@@ -695,11 +745,23 @@ def resena(libro_id):
     return redirect(url_for("ficha", libro_id=libro_id))
 
 
-@app.route("/mis-prestamos")
+@app.route("/mis-prestamos", methods=["GET", "POST"])
+@limiter.limit("30 per hour; 10 per minute", methods=["POST"])
 def mis_prestamos():
     yo = estudiante_actual()
+    if request.method == "POST" and not yo:
+        yo, error = identificar_estudiante(
+            request.form.get("nombre"),
+            request.form.get("correo"),
+            request.form.get("matricula"),
+        )
+        if error:
+            flash(error, "error")
+            return render_template(
+                "mis_prestamos.html", historial=[], ofrecidos=[]
+            )
     if not yo:
-        return redirect(url_for("acceso", siguiente="/mis-prestamos"))
+        return render_template("mis_prestamos.html", historial=[], ofrecidos=[])
     with db.conectar() as con:
         historial = con.execute(
             BASE_PRESTAMO + " WHERE p.estudiante_id = ? ORDER BY p.fecha_prestamo DESC",
@@ -729,180 +791,34 @@ def mis_prestamos():
     )
 
 
-# ------------------------------------------------- acceso del estudiante (correo)
+# ------------------------------------------------- rutas viejas de verificación
 
 
-@app.route("/acceso")
-def acceso():
-    return render_template(
-        "acceso.html",
-        siguiente=destino_seguro(request.args.get("siguiente"), "/tomar"),
-        paso=session.get("paso_correo") and "codigo" or "correo",
-        correo_pendiente=session.get("correo_pendiente"),
-        codigo_visible=session.pop("codigo_visible", None),
+@app.route("/acceso", methods=["GET", "POST"])
+@app.route("/acceso/enviar", methods=["GET", "POST"])
+@app.route("/acceso/verificar", methods=["GET", "POST"])
+def acceso_legado():
+    """Ya no hay pantalla de verificación: redirige a Mis libros."""
+    siguiente = destino_seguro(
+        request.values.get("siguiente"), url_for("mis_prestamos")
     )
-
-
-@app.route("/acceso/enviar", methods=["POST"])
-@limiter.limit("15 per hour; 5 per minute")
-def acceso_enviar():
-    siguiente = destino_seguro(request.form.get("siguiente"), "/tomar")
-    destino = correo_valido(request.form.get("correo"))
-    if not destino:
-        flash("Escribe un correo válido.", "error")
-        return redirect(url_for("acceso", siguiente=siguiente))
-    return enviar_codigo_a(destino, siguiente)
-
-
-def enviar_codigo_a(destino, siguiente):
-    codigo = f"{secrets.randbelow(1000000):06d}"
-    expira = (db.ahora_utc() + timedelta(minutes=db.MINUTOS_CODIGO)).isoformat()
-    hace_una_hora = (db.ahora_utc() - timedelta(hours=1)).isoformat()
-
-    with db.conectar() as con:
-        recientes = con.execute(
-            "SELECT COUNT(*) AS c FROM codigos WHERE correo = ? AND expira > ?",
-            (destino, hace_una_hora),
-        ).fetchone()["c"]
-        if recientes >= 5:
-            flash(
-                "Ya pediste varios códigos. Espera un rato antes de intentar de nuevo.",
-                "error",
-            )
-            return redirect(url_for("acceso", siguiente=siguiente))
-        bloqueado = con.execute(
-            "SELECT bloqueado FROM estudiantes WHERE correo = ?", (destino,)
-        ).fetchone()
-        if bloqueado and bloqueado["bloqueado"]:
-            flash(
-                "Esta cuenta está suspendida. Busca a la persona encargada de los libros.",
-                "error",
-            )
-            return redirect(url_for("catalogo"))
-        con.execute(
-            "INSERT INTO codigos (correo, codigo, expira) VALUES (?,?,?)",
-            (destino, generate_password_hash(codigo), expira),
+    if request.method == "POST":
+        yo, error = identificar_estudiante(
+            request.form.get("nombre"),
+            request.form.get("correo"),
+            request.form.get("matricula"),
         )
-
-    session["paso_correo"] = True
-    session["correo_pendiente"] = destino
-    enviado = servicio_correo.enviar_codigo(destino, codigo, db.MINUTOS_CODIGO)
-    if enviado:
-        flash(f"Te enviamos un código a {destino}.", "ok")
-    else:
-        session["codigo_visible"] = codigo
-        flash(
-            "No se pudo enviar el correo (revisa la configuración del SMTP), "
-            "así que el código se muestra aquí abajo en lugar de enviarse.",
-            "error",
-        )
-    return redirect(url_for("acceso", siguiente=siguiente))
-
-
-@app.route("/acceso/verificar", methods=["POST"])
-@limiter.limit("30 per hour; 10 per minute")
-def acceso_verificar():
-    siguiente = destino_seguro(request.form.get("siguiente"), "/tomar")
-    destino = session.get("correo_pendiente")
-    tecleado = (request.form.get("codigo") or "").strip()[:12]
-    nombre = limpiar(request.form.get("nombre"), MAX["nombre"])
-    matricula = limpiar(request.form.get("matricula"), MAX["matricula"])
-
-    if not destino:
-        return redirect(url_for("acceso", siguiente=siguiente))
-
-    with db.conectar() as con:
-        fila = con.execute(
-            """SELECT * FROM codigos
-               WHERE correo = ? AND usado = 0 AND expira > ?
-               ORDER BY id DESC LIMIT 1""",
-            (destino, db.ahora_utc().isoformat()),
-        ).fetchone()
-        if not fila:
-            flash("El código venció. Pide uno nuevo.", "error")
-            return redirect(url_for("acceso", siguiente=siguiente))
-        if fila["intentos"] >= 5:
-            con.execute("UPDATE codigos SET usado = 1 WHERE id = ?", (fila["id"],))
-            flash("Demasiados intentos. Pide un código nuevo.", "error")
-            return redirect(url_for("acceso", siguiente=siguiente))
-        if not check_password_hash(fila["codigo"], tecleado):
-            con.execute(
-                "UPDATE codigos SET intentos = intentos + 1 WHERE id = ?",
-                (fila["id"],),
-            )
-            flash("El código no coincide.", "error")
-            return redirect(url_for("acceso", siguiente=siguiente))
-
-        con.execute("UPDATE codigos SET usado = 1 WHERE id = ?", (fila["id"],))
-        nombre = nombre or session.get("nombre_pendiente")
-        est = con.execute(
-            "SELECT * FROM estudiantes WHERE correo = ?", (destino,)
-        ).fetchone()
-        if est:
-            estudiante_id = est["id"]
-            if nombre and not est["nombre"]:
-                con.execute(
-                    "UPDATE estudiantes SET nombre = ? WHERE id = ?",
-                    (nombre, estudiante_id),
-                )
-        else:
-            if not nombre:
-                flash("Escribe tu nombre completo para terminar el registro.", "error")
-                return redirect(url_for("acceso", siguiente=siguiente))
-            estudiante_id = con.insertar(
-                "INSERT INTO estudiantes (nombre, correo, matricula) VALUES (?,?,?)",
-                (nombre, destino, matricula),
-            )
-
-    session.permanent = True
-    session["estudiante_id"] = estudiante_id
-    session.pop("paso_correo", None)
-    session.pop("correo_pendiente", None)
-    session.pop("nombre_pendiente", None)
-
-    # Si venía a ofrecer un libro, se registra ahora que el correo está verificado.
-    libro_ofrecido = session.pop("libro_ofrecido", None)
-    if libro_ofrecido:
-        with db.conectar() as con:
-            libro_id, codigo = registrar_libro_ofrecido(
-                con, libro_ofrecido, nombre or "Anónimo", destino
-            )
-        flash(
-            f"Correo verificado. Tu libro quedó disponible con el código {codigo}.",
-            "ok",
-        )
-        return redirect(url_for("ficha", libro_id=libro_id))
-
-    # Si venía a llevarse un libro, se registra el préstamo de una vez.
-    libro_pendiente = session.pop("libro_pendiente", None)
-    if libro_pendiente:
-        with db.conectar() as con:
-            problema = crear_prestamo(con, libro_pendiente, estudiante_id, "estudiante")
-        if problema:
-            flash(problema, "error")
-        else:
-            flash(
-                "Correo verificado y libro registrado a tu nombre. "
-                f"Devuélvelo antes del {db.fecha_limite_default()}.",
-                "ok",
-            )
-        return redirect(url_for("ficha", libro_id=libro_pendiente))
-
-    flash("Listo, tu correo quedó verificado.", "ok")
+        if error:
+            flash(error, "error")
+            return redirect(url_for("mis_prestamos"))
+        flash(f"Listo, entraste como {yo['nombre']}.", "ok")
+        return redirect(siguiente)
     return redirect(siguiente)
 
 
 @app.route("/salir")
 def salir():
-    for clave in (
-        "estudiante_id",
-        "paso_correo",
-        "correo_pendiente",
-        "nombre_pendiente",
-        "libro_pendiente",
-        "libro_ofrecido",
-    ):
-        session.pop(clave, None)
+    session.pop("estudiante_id", None)
     flash("Cerraste tu sesión.", "ok")
     return redirect(url_for("catalogo"))
 

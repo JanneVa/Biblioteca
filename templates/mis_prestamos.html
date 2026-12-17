@@ -2,7 +2,15 @@
 {% block titulo %}Mis libros{% endblock %}
 {% block contenido %}
 <h1>Mis libros</h1>
-<p class="subtitulo">{{ yo.nombre }} · {{ yo.correo }}</p>
+
+{% if not yo %}
+<p class="subtitulo">
+  Escribe el correo con el que te registraste para ver los libros que ofreciste
+  o pediste prestados.
+</p>
+{% include "_identificar.html" %}
+{% else %}
+<p class="subtitulo">ID {{ yo.id }} · {{ yo.nombre }} · {{ yo.correo }}</p>
 
 {% if ofrecidos %}
 <h2 style="margin-top:0">Los ofrecí para prestar</h2>
@@ -88,5 +96,6 @@
 </table>
 {% else %}
 <div class="tarjeta vacio">Todavía no has pedido ningún libro.</div>
+{% endif %}
 {% endif %}
 {% endblock %}

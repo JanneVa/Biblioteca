@@ -3,7 +3,14 @@
 {% block contenido %}
 <p class="suave"><a href="{{ url_for('inicio') }}">&larr; Inicio</a></p>
 <h1>Devolver un libro</h1>
-<p class="subtitulo">{{ yo.nombre }} · {{ yo.correo }}</p>
+
+{% if not yo %}
+<p class="subtitulo">
+  Escribe el correo con el que pediste el libro para ver lo que tienes prestado.
+</p>
+{% include "_identificar.html" %}
+{% else %}
+<p class="subtitulo">ID {{ yo.id }} · {{ yo.nombre }} · {{ yo.correo }}</p>
 
 {% if activos %}
 <p class="suave">Marca el libro que estás regresando.</p>
@@ -39,4 +46,5 @@
 <p class="suave" style="margin-top:1rem">
   <a href="{{ url_for('mis_prestamos') }}">Ver todo mi historial</a>
 </p>
+{% endif %}
 {% endblock %}

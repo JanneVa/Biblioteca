@@ -34,7 +34,8 @@
     Entraste como <strong>{{ yo.nombre }}</strong> ·
     <a href="{{ url_for('mis_prestamos') }}">ver mis libros</a>
   {% else %}
-    ¿Ya te habías registrado? <a href="{{ url_for('acceso') }}">Entra con tu correo</a>
+    Al dar o pedir un libro pones tu nombre y correo. Después puedes
+    <a href="{{ url_for('mis_prestamos') }}">ver tus libros</a>.
   {% endif %}
 </p>
 {% endblock %}

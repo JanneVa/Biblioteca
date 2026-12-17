@@ -1,7 +1,6 @@
 """Prueba rápida del flujo completo, sin tocar la base de datos real."""
 
 import os
-import re
 import tempfile
 
 os.environ["ADMIN_PASSWORD"] = "clave-de-prueba"
@@ -26,11 +25,6 @@ def verificar(descripcion, condicion):
     print(("OK   " if condicion else "FALLA") + "  " + descripcion)
     if not condicion:
         fallas.append(descripcion)
-
-
-def codigo_del_registro(salida):
-    encontrados = re.findall(r"Código (\d{6})", salida)
-    return encontrados[-1] if encontrados else None
 
 
 # ------------------------------------------------------------- parte pública
@@ -70,12 +64,9 @@ verificar(
 verificar("La ficha del libro es pública", publico.get("/libro/1").status_code == 200)
 
 # ------------------------------------------------------------- estudiante
-import io  # noqa: E402
-from contextlib import redirect_stdout  # noqa: E402
-
 estudiante = aplicacion.app.test_client()
 verificar(
-    "Sin verificar correo no puede llevarse un libro por la API",
+    "Sin sesión no puede llevarse un libro por la API",
     estudiante.post("/api/prestar", json={"libro_id": 1}).status_code == 401,
 )
 verificar(
@@ -88,30 +79,19 @@ verificar(
     ).data,
 )
 
-captura = io.StringIO()
-with redirect_stdout(captura):
-    estudiante.post(
-        "/libro/1/tomar",
-        data={
-            "nombre": "Ana López",
-            "correo": "ana@comunidad.unam.mx",
-            "compromiso": "1",
-        },
-    )
-codigo = codigo_del_registro(captura.getvalue())
-verificar("El formulario dispara el código de 6 dígitos", bool(codigo))
-
-verificar(
-    "Rechaza un código equivocado",
-    b"no coincide"
-    in estudiante.post(
-        "/acceso/verificar", data={"codigo": "000000"}, follow_redirects=True
-    ).data,
-)
 pagina = estudiante.post(
-    "/acceso/verificar", data={"codigo": codigo}, follow_redirects=True
+    "/libro/1/tomar",
+    data={
+        "nombre": "Ana López",
+        "correo": "ana@comunidad.unam.mx",
+        "compromiso": "1",
+    },
+    follow_redirects=True,
 ).data
-verificar("Al confirmar el código, el préstamo queda registrado", b"registrado a tu nombre" in pagina)
+verificar(
+    "Con nombre y correo el préstamo queda registrado al instante",
+    b"El libro es tuyo" in pagina,
+)
 verificar("El estudiante ve sus libros", estudiante.get("/mis-prestamos").status_code == 200)
 verificar(
     "No se puede prestar dos veces el mismo ejemplar",
@@ -148,12 +128,9 @@ verificar(
 
 # ------------------------------------------------------------- reseñas
 curioso = aplicacion.app.test_client()
-captura = io.StringIO()
-with redirect_stdout(captura):
-    curioso.post("/acceso/enviar", data={"correo": "luis@comunidad.unam.mx"})
 curioso.post(
-    "/acceso/verificar",
-    data={"codigo": codigo_del_registro(captura.getvalue()), "nombre": "Luis Pérez"},
+    "/mis-prestamos",
+    data={"correo": "luis@comunidad.unam.mx", "nombre": "Luis Pérez"},
     follow_redirects=True,
 )
 verificar(
@@ -280,7 +257,11 @@ verificar(
     "El inicio ofrece las tres acciones",
     all(
         t in publico.get("/").data.decode()
-        for t in ("Prestar un libro", "Tomar un libro", "Devolver un libro")
+        for t in (
+            "Dar un libro prestado",
+            "Pedir un libro prestado",
+            "Devolver un libro",
+        )
     ),
 )
 verificar("El catálogo vive en /catalogo", publico.get("/catalogo").status_code == 200)
@@ -294,21 +275,19 @@ verificar(
     .data.decode(),
 )
 
-# Prestar por alguien sin verificar: pide correo, y al confirmarlo queda el libro.
+# Prestar: con nombre y correo el libro queda disponible en el mismo paso.
 donante = aplicacion.app.test_client()
-captura = io.StringIO()
-with redirect_stdout(captura):
-    donante.post(
-        "/prestar",
-        data={"nombre": "Rosa Díaz", "correo": "rosa@correo.mx", "titulo": "Rayuela",
-              "autor": "Julio Cortázar"},
-    )
-cod_donante = codigo_del_registro(captura.getvalue())
-verificar("Prestar dispara el código de verificación", bool(cod_donante))
 pagina = donante.post(
-    "/acceso/verificar", data={"codigo": cod_donante}, follow_redirects=True
+    "/prestar",
+    data={
+        "nombre": "Rosa Díaz",
+        "correo": "rosa@correo.mx",
+        "titulo": "Rayuela",
+        "autor": "Julio Cortázar",
+    },
+    follow_redirects=True,
 ).data.decode()
-verificar("Al verificar, el libro ofrecido queda disponible", "quedó disponible" in pagina)
+verificar("Al prestar, el libro queda disponible al instante", "quedó disponible" in pagina)
 verificar(
     "El libro donado aparece en el catálogo",
     "Rayuela" in publico.get("/catalogo").data.decode(),
@@ -319,19 +298,19 @@ with db.conectar() as con:
     ).fetchone()
 verificar("Se crea al dueño con su correo", dueno and dueno["nombre"] == "Rosa Díaz")
 
-# Prestar por alguien ya verificado: queda al instante, sin pedir correo otra vez.
+# Prestar con sesión abierta: queda al instante, sin pedir correo otra vez.
 verificar(
-    "Un usuario verificado pone su libro al instante",
+    "Un usuario con sesión pone su libro al instante",
     "Ya cualquiera puede pedírtelo"
     in donante.post(
         "/prestar", data={"titulo": "Otro libro de Rosa"}, follow_redirects=True
     ).data.decode(),
 )
 
-# Devolver: sin verificar te manda a identificarte; verificado muestra tus libros.
+# Devolver: sin sesión pide nombre/correo en la misma pantalla.
 verificar(
-    "Devolver pide identificarte si no has entrado",
-    aplicacion.app.test_client().get("/devolver").status_code == 302,
+    "Devolver pide correo si no has entrado",
+    b"Tu correo" in aplicacion.app.test_client().get("/devolver").data,
 )
 verificar(
     "Devolver muestra los libros que tiene el estudiante",
@@ -339,8 +318,12 @@ verificar(
 )
 
 # ------------------------------------------------------------- páginas
-for ruta in ["/", "/catalogo", "/tomar", "/prestar", "/acceso", "/admin/entrar", "/libro/1"]:
+for ruta in ["/", "/catalogo", "/tomar", "/prestar", "/mis-prestamos", "/devolver", "/admin/entrar", "/libro/1"]:
     verificar(f"Página pública {ruta}", publico.get(ruta).status_code == 200)
+verificar(
+    "La vieja ruta /acceso redirige a Mis libros",
+    publico.get("/acceso").status_code == 302,
+)
 for ruta in [
     "/admin", "/admin/escanear", "/admin/libros", "/admin/libros/1", "/admin/duenos",
     "/admin/duenos/1", "/admin/estudiantes", "/admin/estudiantes/1", "/admin/prestamos",

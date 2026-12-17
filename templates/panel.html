@@ -4,11 +4,25 @@
 <h1>Panel del encargado</h1>
 <p class="subtitulo">Estado actual de los libros prestados.</p>
 
+{% if vencidos %}
+<div class="aviso error">
+  Hay {{ vencidos|length }} préstamo{{ 's' if vencidos|length != 1 else '' }}
+  vencido{{ 's' if vencidos|length != 1 else '' }}. Revisa la tabla de abajo
+  (estudiante y correo) y, si quieres, envía recordatorios.
+</div>
+{% elif por_vencer %}
+<div class="aviso ok">
+  {{ por_vencer|length }} préstamo{{ 's' if por_vencer|length != 1 else '' }}
+  por vencer en los próximos días. El control de quién tiene qué libro está
+  en esta pantalla.
+</div>
+{% endif %}
+
 {% if not correo_listo %}
 <div class="aviso error">
-  El servidor de correo no está configurado, así que los códigos de verificación
-  no se envían: se muestran en pantalla al estudiante. Cualquiera podría usar un
-  correo ajeno. Configura las variables <code>SMTP_*</code> para cerrar ese hueco.
+  El correo saliente (SMTP) no está configurado. El registro de estudiantes
+  funciona igual; solo fallarán los recordatorios automáticos de atraso hasta
+  que configures las variables <code>SMTP_*</code>.
 </div>
 {% endif %}
 

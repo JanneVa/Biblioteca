@@ -220,7 +220,10 @@ function formularioPrestamo(cuerpo, libro) {
     const datos = await r.json();
     if (!datos.ok) {
       if (datos.necesita_acceso) {
-        window.location = "/acceso?siguiente=/tomar";
+        alert(
+          "Abre la ficha del libro en el catálogo y pon tu nombre y correo ahí."
+        );
+        window.location = "/catalogo";
         return;
       }
       alert(datos.error || "No se pudo registrar.");

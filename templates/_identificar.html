@@ -1,0 +1,22 @@
+{# Formulario breve de nombre + correo. Usar con action y siguiente opcionales. #}
+<form class="tarjeta" method="post" action="{{ action or '' }}" style="max-width:460px">
+  {% if siguiente %}
+  <input type="hidden" name="siguiente" value="{{ siguiente }}">
+  {% endif %}
+  <div class="campos">
+    <div>
+      <label for="correo">Tu correo *</label>
+      <input id="correo" name="correo" type="email" required autofocus
+             placeholder="nombre@tu-correo.mx"
+             value="{{ request.form.get('correo', '') }}">
+    </div>
+    <div>
+      <label for="nombre">Tu nombre completo</label>
+      <input id="nombre" name="nombre" placeholder="Obligatorio si es tu primera vez"
+             autocomplete="name" value="{{ request.form.get('nombre', '') }}">
+    </div>
+  </div>
+  <p style="margin:1rem 0 0">
+    <button class="principal" type="submit">{{ boton or 'Continuar' }}</button>
+  </p>
+</form>

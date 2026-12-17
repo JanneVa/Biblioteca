@@ -1,8 +1,8 @@
-"""Envío de correo: códigos de verificación y recordatorios de devolución.
+"""Envío de correo: recordatorios de devolución (y helper de código, opcional).
 
 Si no hay servidor de correo configurado (variables SMTP_*), nada se envía: el
-mensaje se escribe en la consola. Eso permite probar todo localmente sin cuenta
-de correo, pero en internet conviene configurar el SMTP.
+mensaje se escribe en la consola. El registro de estudiantes no depende de SMTP;
+el correo solo sirve para avisos de atraso.
 """
 
 import os

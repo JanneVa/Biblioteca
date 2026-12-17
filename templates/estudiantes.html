@@ -6,10 +6,11 @@
 
 {% if estudiantes %}
 <table class="enmarcada">
-  <thead><tr><th>Nombre</th><th>Correo</th><th>Matrícula</th><th>Con libros ahora</th><th>Préstamos totales</th></tr></thead>
+  <thead><tr><th>ID</th><th>Nombre</th><th>Correo</th><th>Matrícula</th><th>Con libros ahora</th><th>Préstamos totales</th></tr></thead>
   <tbody>
     {% for e in estudiantes %}
     <tr>
+      <td class="suave">{{ e.id }}</td>
       <td>
         <a href="{{ url_for('estudiante_detalle', estudiante_id=e.id) }}">{{ e.nombre }}</a>
         {% if e.bloqueado %}<span class="pastilla vencido">suspendido</span>{% endif %}

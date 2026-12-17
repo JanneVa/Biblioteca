@@ -11,9 +11,9 @@ acciones grandes y claras:
   días— y el libro queda a su nombre. También se puede escanear el QR del libro.
 - **Devolver un libro**: en un par de clics se marca como devuelto.
 
-El correo se verifica una sola vez con un código de 6 dígitos, tanto para prestar
-como para tomar. Todos pueden ver quién está leyendo cada libro, cuántos días
-faltan y las reseñas con estrellas que dejan los lectores.
+Con el nombre y el correo basta para prestar o tomar un libro (sin código por
+correo). La sesión queda abierta unos 30 días. Todos pueden ver quién está
+leyendo cada libro, cuántos días faltan y las reseñas con estrellas.
 
 Además hay una cara de **encargados**: con una contraseña compartida se da de alta
 libros y dueños, se ve quién tiene qué, se imprimen etiquetas QR y se exporta
@@ -38,18 +38,18 @@ Es importante que la base esté en Neon y no en el disco de Render: el plan
 gratuito de Render borra el disco en cada reinicio, y con él se iría el
 historial de préstamos.
 
-### 2. Correo saliente
+### 2. Correo saliente (opcional, solo recordatorios)
 
-Los códigos de verificación se envían por SMTP. Con Gmail:
+El registro de estudiantes no depende del correo. SMTP solo sirve para avisar
+atrasos (3 días antes, el día que vence, y luego semanal). Con Gmail:
 
 1. Activa la verificación en dos pasos de la cuenta.
 2. Crea una **contraseña de aplicación** (16 letras) en la configuración de
    seguridad de Google.
 3. Usa esa contraseña en `SMTP_PASSWORD`, no la de tu cuenta.
 
-Si no configuras el correo el sistema sigue funcionando, pero muestra el código
-en pantalla en lugar de enviarlo, y entonces cualquiera podría registrarse con
-un correo que no es suyo. El panel del encargado te avisa mientras siga así.
+Si no configuras SMTP, el sitio funciona igual; solo fallarán los recordatorios
+automáticos. El panel del encargado sigue mostrando quién tiene qué libro.
 
 ### 3. Servidor en Render
 
@@ -115,9 +115,9 @@ se comporta como un teclado, basta poner el cursor en el campo del código.
 La pantalla de inicio pregunta qué quieres hacer: **prestar**, **tomar** o
 **devolver**.
 
-1. Quien tiene un libro entra a *Prestar un libro*, pone su nombre y correo (lo
-   verifica con un código) y los datos del libro. Con el ISBN se llenan solos el
-   título, el autor y la portada. El ejemplar queda disponible al instante.
+1. Quien tiene un libro entra a *Prestar un libro*, pone su nombre y correo y
+   los datos del libro. Con el ISBN se llenan solos el título, el autor y la
+   portada. El ejemplar queda disponible al instante; la sesión dura ~30 días.
 2. Un encargado también puede dar de alta ejemplares en lote y escanearlos por
    ISBN; imprime las etiquetas QR y las pega en los libros.
 3. Quien quiere leer entra a *Tomar un libro*, elige del catálogo (o escanea el
@@ -138,12 +138,10 @@ compromiso en `TEXTO_COMPROMISO`.
 Lo que ya trae el sistema para poder abrirlo a internet:
 
 - **Límite de requests** (Flask-Limiter): un tope general por visitante y topes
-  más estrictos donde importa —intentar la contraseña de encargado, pedir o
-  verificar códigos por correo, llevarse un libro y las llamadas a la API—. Así
-  nadie puede adivinar la contraseña ni el código a fuerza de intentos. Cuando
-  alguien se pasa recibe un 429 y debe esperar. En memoria el límite es por
-  worker; si quieres un tope global exacto entre varios workers, apunta
-  `RATE_LIMIT_URI` a un Redis.
+  más estrictos donde importa —intentar la contraseña de encargado, iniciar
+  sesión, llevarse un libro y las llamadas a la API—. Cuando alguien se pasa
+  recibe un 429 y debe esperar. En memoria el límite es por worker; si quieres
+  un tope global exacto entre varios workers, apunta `RATE_LIMIT_URI` a un Redis.
 - **Las llaves viven en el backend**: contraseña de encargado, `SECRET_KEY`,
   token del cron y datos de correo salen de variables de entorno, nunca del
   HTML ni del JavaScript. El navegador solo recibe una pista de si eres
@@ -169,12 +167,12 @@ Lo que ya trae el sistema para poder abrirlo a internet:
 
 ## Qué protege el sistema y qué no
 
-Protege: para prestar un libro hay que verificar el correo (así se sabe de quién
-es y no se llena de basura); solo los encargados editan o dan de baja ejemplares;
-nadie puede devolver un libro ajeno; solo quien se llevó un libro puede reseñarlo,
-y una vez (si vuelve a opinar, se reemplaza su reseña anterior); hay tope de
-códigos por correo para evitar abuso; y una cuenta se puede suspender desde la
-ficha del estudiante.
+Protege: para prestar o tomar un libro hace falta nombre y correo (control de
+quién tiene qué); solo los encargados editan o dan de baja ejemplares; nadie
+puede devolver un libro ajeno; solo quien se llevó un libro puede reseñarlo, y
+una vez (si vuelve a opinar, se reemplaza); y una cuenta se puede suspender
+desde la ficha del estudiante. El panel muestra préstamos activos, por vencer
+y vencidos.
 
 Ten en cuenta que los nombres de los lectores son públicos, porque pediste que
 se pueda ver quién ha leído cada libro. Si algún día quieres que solo aparezcan
@@ -182,8 +180,8 @@ las iniciales o el primer nombre, es un cambio pequeño.
 
 No protege: la contraseña de encargado es una sola y compartida, así que si se
 filtra hay que cambiarla en Render y volver a desplegar. Tampoco comprueba que
-el correo sea realmente suyo; si quieres eso, se puede exigir que el
-dominio termine en un dominio concreto (por ejemplo `@iimas.unam.mx`).
+el correo sea realmente suyo (no hay código de verificación); si quieres eso,
+se puede exigir un dominio concreto (por ejemplo `@iimas.unam.mx`).
 
 ## Archivos
 
@@ -191,7 +189,7 @@ dominio termine en un dominio concreto (por ejemplo `@iimas.unam.mx`).
 | --- | --- |
 | `app.py` | Servidor web, páginas y permisos |
 | `db.py` | Base de datos, tablas y límites configurables |
-| `correo.py` | Envío de códigos y recordatorios |
+| `correo.py` | Envío de recordatorios de atraso |
 | `templates/` | Las páginas HTML |
 | `static/` | Estilos y el escáner de cámara |
 | `render.yaml` | Configuración para publicar en Render |
