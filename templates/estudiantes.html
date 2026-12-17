@@ -6,7 +6,7 @@
 
 {% if estudiantes %}
 <table class="enmarcada">
-  <thead><tr><th>ID</th><th>Nombre</th><th>Correo</th><th>Matrícula</th><th>Con libros ahora</th><th>Préstamos totales</th></tr></thead>
+  <thead><tr><th>ID</th><th>Nombre</th><th>Correo</th><th>WhatsApp</th><th>Con libros ahora</th><th>Préstamos totales</th></tr></thead>
   <tbody>
     {% for e in estudiantes %}
     <tr>
@@ -16,7 +16,7 @@
         {% if e.bloqueado %}<span class="pastilla vencido">suspendido</span>{% endif %}
       </td>
       <td class="suave">{{ e.correo or '—' }}</td>
-      <td class="suave">{{ e.matricula or '—' }}</td>
+      <td class="suave">{{ e.contacto or '—' }}</td>
       <td>{% if e.activos %}<span class="pastilla prestado">{{ e.activos }}</span>{% else %}0{% endif %}</td>
       <td>{{ e.total }}</td>
     </tr>
@@ -33,7 +33,7 @@
     <div><label for="nombre">Nombre *</label><input id="nombre" name="nombre" required></div>
     <div><label for="correo">Correo</label><input id="correo" name="correo" type="email"></div>
     <div><label for="matricula">Matrícula</label><input id="matricula" name="matricula"></div>
-    <div><label for="contacto">Contacto</label><input id="contacto" name="contacto" placeholder="Teléfono o correo"></div>
+    <div><label for="contacto">WhatsApp</label><input id="contacto" name="contacto" placeholder="55 1234 5678"></div>
     <div><label for="notas">Notas</label><input id="notas" name="notas"></div>
   </div>
   <p style="margin:1rem 0 0"><button class="principal" type="submit">Guardar estudiante</button></p>

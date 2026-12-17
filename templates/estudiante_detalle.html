@@ -8,9 +8,10 @@
       {% if estudiante.bloqueado %}<span class="pastilla vencido">suspendido</span>{% endif %}
     </h1>
     <p class="subtitulo">
-      {{ estudiante.correo or 'Sin correo' }}
+      ID {{ estudiante.id }}
+      · {{ estudiante.correo or 'Sin correo' }}
       {% if estudiante.matricula %} · matrícula {{ estudiante.matricula }}{% endif %}
-      {% if estudiante.contacto %} · {{ estudiante.contacto }}{% endif %}
+      {% if estudiante.contacto %} · WhatsApp {{ estudiante.contacto }}{% endif %}
     </p>
   </div>
   <form method="post" action="{{ url_for('estudiante_bloquear', estudiante_id=estudiante.id) }}">

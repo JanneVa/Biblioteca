@@ -90,7 +90,7 @@ pagina = estudiante.post(
 ).data
 verificar(
     "Con nombre y correo el préstamo queda registrado al instante",
-    b"El libro es tuyo" in pagina,
+    b"El libro es tuyo" in pagina and b"ID " in pagina,
 )
 verificar("El estudiante ve sus libros", estudiante.get("/mis-prestamos").status_code == 200)
 verificar(
@@ -287,7 +287,10 @@ pagina = donante.post(
     },
     follow_redirects=True,
 ).data.decode()
-verificar("Al prestar, el libro queda disponible al instante", "quedó disponible" in pagina)
+verificar(
+    "Al prestar, el libro queda disponible al instante",
+    "disponible" in pagina.lower() and "ID " in pagina,
+)
 verificar(
     "El libro donado aparece en el catálogo",
     "Rayuela" in publico.get("/catalogo").data.decode(),
@@ -301,10 +304,10 @@ verificar("Se crea al dueño con su correo", dueno and dueno["nombre"] == "Rosa 
 # Prestar con sesión abierta: queda al instante, sin pedir correo otra vez.
 verificar(
     "Un usuario con sesión pone su libro al instante",
-    "Ya cualquiera puede pedírtelo"
+    "disponible"
     in donante.post(
         "/prestar", data={"titulo": "Otro libro de Rosa"}, follow_redirects=True
-    ).data.decode(),
+    ).data.decode().lower(),
 )
 
 # Devolver: sin sesión pide nombre/correo en la misma pantalla.

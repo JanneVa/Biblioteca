@@ -267,16 +267,18 @@ def estudiante_actual():
         ).fetchone()
 
 
-def identificar_estudiante(nombre, correo, matricula=None):
-    """Crea o reutiliza un estudiante por correo y abre su sesión.
+def identificar_estudiante(nombre, correo, whatsapp=None, matricula=None):
+    """Registra o reutiliza un estudiante y abre su sesión.
 
-    Devuelve (estudiante, None) si todo bien, o (None, mensaje_de_error).
-    El correo basta como control; no se pide código de verificación.
+    Datos: nombre y correo (obligatorios al crear), WhatsApp opcional.
+    Cada usuario recibe un id numérico automático en la base.
+    Devuelve (estudiante, None) o (None, mensaje_de_error).
     """
     destino = correo_valido(correo)
     if not destino:
         return None, "Escribe un correo válido."
     nombre = limpiar(nombre, MAX["nombre"])
+    whatsapp = limpiar(whatsapp, MAX["contacto"]) if whatsapp else None
     matricula = limpiar(matricula, MAX["matricula"]) if matricula else None
 
     with db.conectar() as con:
@@ -295,6 +297,11 @@ def identificar_estudiante(nombre, correo, matricula=None):
                     "UPDATE estudiantes SET nombre = ? WHERE id = ?",
                     (nombre, estudiante_id),
                 )
+            if whatsapp and not est["contacto"]:
+                con.execute(
+                    "UPDATE estudiantes SET contacto = ? WHERE id = ?",
+                    (whatsapp, estudiante_id),
+                )
             if matricula and not est["matricula"]:
                 con.execute(
                     "UPDATE estudiantes SET matricula = ? WHERE id = ?",
@@ -304,8 +311,9 @@ def identificar_estudiante(nombre, correo, matricula=None):
             if not nombre:
                 return None, "Escribe tu nombre completo."
             estudiante_id = con.insertar(
-                "INSERT INTO estudiantes (nombre, correo, matricula) VALUES (?,?,?)",
-                (nombre, destino, matricula),
+                """INSERT INTO estudiantes (nombre, correo, matricula, contacto)
+                   VALUES (?,?,?,?)""",
+                (nombre, destino, matricula, whatsapp),
             )
         est = con.execute(
             "SELECT * FROM estudiantes WHERE id = ?", (estudiante_id,)
@@ -314,6 +322,16 @@ def identificar_estudiante(nombre, correo, matricula=None):
     session.permanent = True
     session["estudiante_id"] = estudiante_id
     return est, None
+
+
+def datos_registro_de(form):
+    """Lee nombre, correo y WhatsApp (opcional) de un formulario."""
+    return (
+        form.get("nombre"),
+        form.get("correo"),
+        form.get("whatsapp") or form.get("contacto"),
+        form.get("matricula"),
+    )
 
 
 def solo_admin(vista):
@@ -562,9 +580,8 @@ def prestar():
 
     yo = estudiante_actual()
     if not yo:
-        yo, error = identificar_estudiante(
-            request.form.get("nombre"), request.form.get("correo")
-        )
+        nombre, correo, whatsapp, matricula = datos_registro_de(request.form)
+        yo, error = identificar_estudiante(nombre, correo, whatsapp, matricula)
         if error:
             flash(error, "error")
             return render_template("prestar.html")
@@ -574,8 +591,8 @@ def prestar():
             con, datos, yo["nombre"], yo["correo"]
         )
     flash(
-        f"¡Gracias! Tu libro quedó disponible con el código {codigo}. "
-        "Ya cualquiera puede pedírtelo prestado.",
+        f"¡Gracias! Quedaste con el ID {yo['id']}. Tu libro está disponible "
+        f"con el código {codigo}.",
         "ok",
     )
     return redirect(url_for("ficha", libro_id=libro_id))
@@ -587,12 +604,12 @@ def devolver():
     """Pantalla sencilla para regresar un libro: muestra lo que tienes prestado."""
     yo = estudiante_actual()
     if request.method == "POST" and not yo:
-        yo, error = identificar_estudiante(
-            request.form.get("nombre"), request.form.get("correo")
-        )
+        nombre, correo, whatsapp, matricula = datos_registro_de(request.form)
+        yo, error = identificar_estudiante(nombre, correo, whatsapp, matricula)
         if error:
             flash(error, "error")
             return render_template("devolver.html", activos=[])
+        flash(f"Entraste como {yo['nombre']} (ID {yo['id']}).", "ok")
     if not yo:
         return render_template("devolver.html", activos=[])
     with db.conectar() as con:
@@ -680,9 +697,8 @@ def tomar_libro(libro_id):
 
     yo = estudiante_actual()
     if not yo:
-        yo, error = identificar_estudiante(
-            request.form.get("nombre"), request.form.get("correo")
-        )
+        nombre, correo, whatsapp, matricula = datos_registro_de(request.form)
+        yo, error = identificar_estudiante(nombre, correo, whatsapp, matricula)
         if error:
             flash(error, "error")
             return redirect(url_for("ficha", libro_id=libro_id))
@@ -696,7 +712,8 @@ def tomar_libro(libro_id):
         flash(problema, "error")
     else:
         flash(
-            f"Listo. El libro es tuyo hasta el {db.fecha_limite_default()}.",
+            f"Listo (ID {yo['id']}). El libro es tuyo hasta el "
+            f"{db.fecha_limite_default()}.",
             "ok",
         )
     return redirect(url_for("ficha", libro_id=libro_id))
@@ -750,16 +767,14 @@ def resena(libro_id):
 def mis_prestamos():
     yo = estudiante_actual()
     if request.method == "POST" and not yo:
-        yo, error = identificar_estudiante(
-            request.form.get("nombre"),
-            request.form.get("correo"),
-            request.form.get("matricula"),
-        )
+        nombre, correo, whatsapp, matricula = datos_registro_de(request.form)
+        yo, error = identificar_estudiante(nombre, correo, whatsapp, matricula)
         if error:
             flash(error, "error")
             return render_template(
                 "mis_prestamos.html", historial=[], ofrecidos=[]
             )
+        flash(f"Entraste como {yo['nombre']} (ID {yo['id']}).", "ok")
     if not yo:
         return render_template("mis_prestamos.html", historial=[], ofrecidos=[])
     with db.conectar() as con:
@@ -803,15 +818,12 @@ def acceso_legado():
         request.values.get("siguiente"), url_for("mis_prestamos")
     )
     if request.method == "POST":
-        yo, error = identificar_estudiante(
-            request.form.get("nombre"),
-            request.form.get("correo"),
-            request.form.get("matricula"),
-        )
+        nombre, correo, whatsapp, matricula = datos_registro_de(request.form)
+        yo, error = identificar_estudiante(nombre, correo, whatsapp, matricula)
         if error:
             flash(error, "error")
             return redirect(url_for("mis_prestamos"))
-        flash(f"Listo, entraste como {yo['nombre']}.", "ok")
+        flash(f"Listo, entraste como {yo['nombre']} (ID {yo['id']}).", "ok")
         return redirect(siguiente)
     return redirect(siguiente)
 

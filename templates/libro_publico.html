@@ -55,7 +55,8 @@
 <form class="tarjeta" method="post" action="{{ url_for('tomar_libro', libro_id=libro.id) }}">
   {% if yo %}
     <p style="margin:0 0 0.8rem">
-      Quedará registrado a nombre de <strong>{{ yo.nombre }}</strong> ({{ yo.correo }}).
+      Quedará registrado a nombre de <strong>{{ yo.nombre }}</strong>
+      (ID {{ yo.id }} · {{ yo.correo }}).
     </p>
   {% else %}
     <div class="campos">
@@ -68,11 +69,14 @@
         <input id="correo" name="correo" type="email" required autocomplete="email"
                placeholder="nombre@tu-correo.mx">
       </div>
+      <div>
+        <label for="whatsapp">WhatsApp (opcional)</label>
+        <input id="whatsapp" name="whatsapp" type="tel" inputmode="tel"
+               autocomplete="tel" placeholder="55 1234 5678">
+      </div>
     </div>
     <p class="suave" style="margin:0.6rem 0 0.8rem">
-      Con tu correo queda el préstamo a tu nombre. Si ya entraste antes, no
-      hace falta volver a escribirlo.
-      Es la única vez que lo pedimos.
+      Te asignamos un ID. Con el correo te reconocemos la próxima vez.
     </p>
   {% endif %}
 

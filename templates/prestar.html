@@ -11,7 +11,8 @@
 <form class="tarjeta" method="post" action="{{ url_for('prestar') }}">
   {% if yo %}
     <p style="margin:0 0 1rem">
-      Quedará registrado a tu nombre: <strong>{{ yo.nombre }}</strong> ({{ yo.correo }}).
+      Quedará registrado a tu nombre: <strong>{{ yo.nombre }}</strong>
+      (ID {{ yo.id }} · {{ yo.correo }}).
     </p>
   {% else %}
     <h2 style="margin-top:0">Tus datos</h2>
@@ -26,10 +27,16 @@
         <input id="correo" name="correo" type="email" required autocomplete="email"
                placeholder="nombre@tu-correo.mx" value="{{ request.form.get('correo', '') }}">
       </div>
+      <div>
+        <label for="whatsapp">WhatsApp (opcional)</label>
+        <input id="whatsapp" name="whatsapp" type="tel" inputmode="tel"
+               autocomplete="tel" placeholder="55 1234 5678"
+               value="{{ request.form.get('whatsapp', '') }}">
+      </div>
     </div>
     <p class="suave" style="margin:0.6rem 0 0">
-      Con tu correo queda a tu nombre. Si ya entraste antes, la sesión sigue
-      abierta y no hace falta volver a escribirlo.
+      Te asignamos un ID. Con el correo te reconocemos después y no hace falta
+      volver a escribirlo mientras la sesión esté abierta.
     </p>
   {% endif %}
 
