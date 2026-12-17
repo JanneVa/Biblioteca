@@ -1,13 +1,15 @@
+/* Paleta tomada del sitio institucional IIMAS-UNAM (iimas.unam.mx) */
 :root {
-  --tinta: #16223a;
-  --suave: #5a6a86;
-  --linea: #e3e8f0;
-  --fondo: #f6f8fc;
-  --azul: #1f5fd0;
-  --verde: #12855c;
+  --tinta: #192f59;       /* azul marino de la barra superior */
+  --suave: #6b7a96;
+  --linea: #e2e6ee;
+  --fondo: #f3f5f9;
+  --azul: #1e2e56;        /* azul institucional (botones / enlaces) */
+  --acento: #e94e1d;      /* naranja IIMAS */
+  --verde: #1a7a52;
   --rojo: #c62b3d;
-  --ambar: #b7791f;
-  --radio: 12px;
+  --ambar: #c4a574;       /* dorado del aniversario */
+  --radio: 10px;
 }
 
 * { box-sizing: border-box; }
@@ -16,7 +18,7 @@ html { font-size: 18px; }
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: Montserrat, "Segoe UI", Roboto, sans-serif;
   background: var(--fondo);
   color: var(--tinta);
   line-height: 1.5;
@@ -32,7 +34,8 @@ a:hover { text-decoration: underline; }
   flex-wrap: wrap;
   padding: 0.9rem 1.5rem;
   background: #fff;
-  border-bottom: 1px solid var(--linea);
+  border-bottom: 3px solid var(--tinta);
+  box-shadow: 0 1px 0 rgba(233, 78, 29, 0.35);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -42,7 +45,7 @@ a:hover { text-decoration: underline; }
 .barra nav { display: flex; gap: 1.1rem; flex-wrap: wrap; }
 .barra nav a { color: var(--suave); font-size: 0.95rem; }
 .barra nav a.destacado {
-  background: var(--azul);
+  background: var(--acento);
   color: #fff;
   padding: 0.35rem 0.9rem;
   border-radius: 999px;
@@ -90,8 +93,8 @@ main { max-width: 1080px; margin: 0 auto; padding: 1.5rem; }
 .accion:hover {
   text-decoration: none;
   transform: translateY(-3px);
-  border-color: #c3d6f6;
-  box-shadow: 0 8px 24px rgba(31, 95, 208, 0.12);
+  border-color: var(--acento);
+  box-shadow: 0 8px 24px rgba(25, 47, 89, 0.14);
 }
 .accion strong { font-size: 1.2rem; }
 .accion .suave { flex: 1; }
@@ -156,7 +159,7 @@ td.acciones { text-align: right; white-space: nowrap; }
   background: #eef2f8;
   color: var(--suave);
 }
-.pastilla.prestado { background: #fdf3e0; color: var(--ambar); }
+.pastilla.prestado { background: #f8efe0; color: #8a6a2f; }
 .pastilla.vencido { background: #fdecee; color: var(--rojo); }
 .pastilla.disponible { background: #e6f5ee; color: var(--verde); }
 .pastilla.baja { background: #eef0f3; color: var(--suave); }
@@ -176,7 +179,10 @@ input, select, textarea, button {
   width: 100%;
 }
 textarea { resize: vertical; min-height: 60px; }
-input:focus, select:focus, textarea:focus { outline: 2px solid #c3d6f6; border-color: var(--azul); }
+input:focus, select:focus, textarea:focus {
+  outline: 2px solid rgba(233, 78, 29, 0.35);
+  border-color: var(--acento);
+}
 
 button, .boton {
   width: auto;
@@ -187,7 +193,16 @@ button, .boton {
   border-radius: 8px;
   display: inline-block;
 }
-button.principal, .boton.principal { background: var(--azul); border-color: var(--azul); color: #fff; }
+button.principal, .boton.principal {
+  background: var(--azul);
+  border-color: var(--azul);
+  color: #fff;
+}
+button.principal:hover, .boton.principal:hover {
+  background: var(--acento);
+  border-color: var(--acento);
+  text-decoration: none;
+}
 button.exito { background: var(--verde); border-color: var(--verde); color: #fff; }
 button.peligro { background: #fff; border-color: #f0c2c8; color: var(--rojo); }
 button.chico, .boton.chico { padding: 0.3rem 0.7rem; font-size: 0.85rem; }
@@ -196,7 +211,7 @@ button.chico, .boton.chico { padding: 0.3rem 0.7rem; font-size: 0.85rem; }
   display: flex;
   gap: 0.6rem;
   align-items: flex-start;
-  background: #f9fbfe;
+  background: #f7f8fb;
   border: 1px solid var(--linea);
   border-radius: 8px;
   padding: 0.8rem 0.9rem;

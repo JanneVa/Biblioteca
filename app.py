@@ -167,10 +167,10 @@ def id_entero(valor):
 CSP = (
     "default-src 'self'; "
     "script-src 'self' 'unsafe-inline' https://unpkg.com; "
-    "style-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     "img-src 'self' data: https:; "
     "connect-src 'self' https://openlibrary.org https://covers.openlibrary.org; "
-    "font-src 'self'; "
+    "font-src 'self' https://fonts.gstatic.com data:; "
     "object-src 'none'; "
     "base-uri 'self'; "
     "form-action 'self'; "
